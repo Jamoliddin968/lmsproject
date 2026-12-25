@@ -33,10 +33,15 @@ def dashboard(request):
     if not is_admin(request.user):
         return redirect(TEACHER_HOME)
 
-    year = datetime.now().year
-    month = datetime.now().month
+    # Tanlangan oy (?year=&month=), standart — joriy oy. Kelajakdagi oy so'ralsa, joriy oy ochiladi
+    today = timezone.localdate()
+    year, month, _ = get_report_period(request)
+    month = int(month)
+    if (year, month) > (today.year, today.month):
+        year, month = today.year, today.month
+    is_current = (year, month) == (today.year, today.month)
 
-    # 0. Joriy oy yakuni: shu oyda kassaga tushgan va chiqqan pul (qaysi oy uchun to'langanidan qat'i nazar)
+    # 0. Oy yakuni: shu oyda kassaga tushgan va chiqqan pul (qaysi oy uchun to'langanidan qat'i nazar)
     start, end = month_datetime_range(year, month)
     cash = get_month_cash(year, month)
     category_labels = dict(Expense.Categories.choices)
@@ -46,14 +51,20 @@ def dashboard(request):
         .order_by().values("category").annotate(total=Sum("amount")).order_by("-total")
     ]
     salary_rows = get_salary_rows(year, month)
+    received_for_month = int(
+        Payment.objects.filter(created__gte=start, created__lt=end, year=year, month=str(month)).aggregate(total=Sum("amount"))["total"] or 0
+    )
 
-    # 1. Oylar bo'yicha tushum (shu oy uchun to'lovlar) va xarajat (shu oyda kiritilgan), yanvardan joriy oygacha
+    # 1. Tanlangan yil oylari: kelgan pul, xarajat va sof foyda (joriy yilda faqat joriy oygacha)
     months = []
-    for number, name in MonthChoices.choices[:month]:
-        total = int(Payment.objects.filter(year=year, month=number).aggregate(total=Sum("amount"))["total"] or 0)
-        month_from, month_to = month_datetime_range(year, number)
-        expense = int(Expense.objects.filter(created__gte=month_from, created__lt=month_to).aggregate(total=Sum("amount"))["total"] or 0)
-        months.append({"name": name, "total": total, "expense": expense, "peak": max(total, expense)})
+    for number, name in MonthChoices.choices[:today.month if year == today.year else 12]:
+        month_cash = get_month_cash(year, number)
+        total, expense, profit = (int(month_cash[key]) for key in ("received", "expense", "profit"))
+        months.append({
+            "number": number, "name": name, "total": total, "expense": expense, "profit": profit, "peak": max(total, expense),
+            "profit_mln": f"{profit / 1_000_000:+.1f}".replace(".", ",").replace("-", "−"),
+            "is_selected": number == str(month),
+        })
 
     # Y o'qining eng yuqori qiymati: eng katta oylik tushum yoki xarajatdan keyingi 20 mln ga karrali son (92 mln -> 100 mln)
     axis_max = (max(m["peak"] for m in months) // 20_000_000 + 1) * 20_000_000
@@ -71,28 +82,34 @@ def dashboard(request):
     paid_count = sum(1 for debt in membership_debts.values() if debt == 0)
     unpaid_count = len(membership_debts) - paid_count
     debt_total = int(sum(membership_debts.values()))
+    # Kutilgan summaning yopilgan qismi. Hisobda yo'q (o'chirilgan) talabalar to'lovi va ortiqcha to'lov kirmaydi,
+    # aks holda qarzdorlar bo'la turib foiz 100 dan oshib ketadi
+    covered_total = expected_total - debt_total
     old_debts = get_old_debts(year, month)     # o'tgan oylardan qolgan qarz (chiqib ketganlar bilan)
     old_debtors = {student_id for student_id, _ in old_debts}
     debtors_count = len(old_debtors | {student_id for (student_id, _), debt in membership_debts.items() if debt > 0})
 
     # Davomat: bugun kelmaganlar va oxirgi 3 darsga ketma-ket kelmaganlar
-    today = timezone.localdate()
+    # (bugungi ish uchun, shuning uchun faqat joriy oyda ko'rsatiladi)
     absent_today = (
         Attendance.objects.filter(lesson__date=today, is_present=False)
         .select_related("student", "lesson__group").order_by("lesson__group__name", "student__last_name")
     )
     today_lessons = Lesson.objects.filter(date=today).count()
-    consecutive_absentees = get_consecutive_absentees(Group.objects.all(), count=3)
+    consecutive_absentees = get_consecutive_absentees(Group.objects.all(), count=3) if is_current else []
 
-    # 3. Fanlar bo'yicha yillik tushum
+    # 3. Fanlar bo'yicha yil davomida kelgan pul (yig'indisi grafikdagi yillik jamiga teng)
+    year_payments = Payment.objects.filter(created__gte=month_datetime_range(year, 1)[0], created__lt=month_datetime_range(year, 12)[1])
+    first_payment = Payment.objects.order_by("created").first()
+    first_year = min(timezone.localtime(first_payment.created).year if first_payment else today.year, today.year - 1, year)
     subjects = []
     for subject in Subject.objects.all():
-        total = int(Payment.objects.filter(year=year, group__subject=subject).aggregate(total=Sum("amount"))["total"] or 0)
+        total = int(year_payments.filter(group__subject=subject).aggregate(total=Sum("amount"))["total"] or 0)
         if total:
             subjects.append({"name": subject.name, "total": total, "mln": round(total / 1_000_000, 1)})
     subjects.sort(key=lambda subject: subject["total"], reverse=True)
     # O'chirilgan guruhlarning fani noma'lum, lekin yig'indi yillik jamiga teng chiqishi uchun ko'rsatiladi
-    deleted_total = int(Payment.objects.filter(year=year, group__isnull=True).aggregate(total=Sum("amount"))["total"] or 0)
+    deleted_total = int(year_payments.filter(group__isnull=True).aggregate(total=Sum("amount"))["total"] or 0)
     if deleted_total:
         subjects.append({"name": "O'chirilgan guruhlar", "total": deleted_total, "mln": round(deleted_total / 1_000_000, 1), "is_deleted": True})
 
@@ -100,12 +117,21 @@ def dashboard(request):
         "year": year,
         "month_name": MonthChoices(str(month)).label,
         "months": months,
+        "month": month,
+        "is_current": is_current,
+        "years": range(today.year, first_year - 1, -1),
+        "month_end": month_end(year, month),
+        "month_start": month_start(year, month),
+        "has_missing_expense": any(m["total"] and not m["expense"] for m in months),
+        "year_profit_mln": round(sum(m["profit"] for m in months) / 1_000_000, 1),
+        **get_month_nav(year, month),
         "year_total_mln": round(sum(m["total"] for m in months) / 1_000_000, 1),
         "axis": axis,
         "axis_max": axis_max,
         "expected_total": expected_total,
-        "paid_total": paid_total,
-        "paid_percent": round(paid_total / expected_total * 100) if expected_total else 0,
+        "covered_total": covered_total,
+        "extra_paid": paid_total - covered_total,
+        "paid_percent": round(covered_total / expected_total * 100) if expected_total else 0,
         "paid_count": paid_count,
         "unpaid_count": unpaid_count,
         "debt": debt_total,
@@ -114,7 +140,7 @@ def dashboard(request):
         "old_debtors_count": len(old_debtors),
         "report_months": MonthChoices.choices,
         "report_month": str(month),
-        "report_years": [year - 1, year, year + 1],
+        "report_years": range(first_year, today.year + 2),
         "absent_today": absent_today,
         "today_lessons": today_lessons,
         "groups_count": Group.objects.count(),
@@ -122,6 +148,8 @@ def dashboard(request):
         "subjects": subjects,
         "subjects_max": max((subject["total"] for subject in subjects), default=0),
         "received_total": int(cash["received"]),
+        "received_for_month": received_for_month,
+        "received_for_other": int(cash["received"]) - received_for_month,
         "month_expense": int(cash["expense"]),
         "profit": int(cash["profit"]),
         "salary_rest": int(sum(row["rest"] for row in salary_rows if row["rest"] > 0)),
@@ -630,6 +658,7 @@ def payments_page(request):
             on_each_side=1,
             on_ends=1,
         ),
+        "total": payments.aggregate(total=Sum("amount"))["total"] or 0,
         "cancelled_count": Payment.all_objects.filter(is_cancelled=True).count(),
         **filters,
     }
@@ -1239,7 +1268,7 @@ def export_monthly_report(request):
     for label, value in (
         ("To'lovlar soni", payments.count()),
         ("Qarzdor talabalar soni", len(debtors)),
-        ("To'lov foizi", f"{round(paid_total / expected_total * 100) if expected_total else 0}%"),
+        ("To'lov foizi", f"{round((expected_total - debt_total) / expected_total * 100) if expected_total else 0}%"),
     ):
         ws.cell(row=next_row, column=1, value=label)
         ws.cell(row=next_row, column=2, value=value)

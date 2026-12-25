@@ -304,7 +304,27 @@ class DashboardTests(BaseCase):
         profit = [row[1] for row in sheet.iter_rows(values_only=True) if str(row[0]).startswith("Sof foyda")]
         self.assertEqual(profit, [-50])
         self.assertEqual(context["expense_categories"], [{"name": "Ijara", "total": 450}])
-        self.assertEqual((context["months"][-1]["total"], context["months"][-1]["expense"]), (300, 450))
+        self.assertEqual((context["months"][-1]["total"], context["months"][-1]["expense"], context["months"][-1]["profit"]), (400, 450, -50))
+        self.assertEqual((context["received_for_month"], context["received_for_other"]), (300, 100))
+        # Kartochka havolasi ochadigan to'lovlar ro'yxatining jamisi ham shu son
+        dates = f"date_from={context['month_start']}&date_to={context['month_end']}"
+        self.assertEqual(self.client.get(f"/payments/?{dates}").context["total"], 400)
+
+    def test_past_month_and_year(self):
+        payment = self.pay(self.prev, 700)
+        old = timezone.now().replace(year=self.today.year - 1, month=3, day=10)
+        Payment.objects.filter(pk=payment.pk).update(created=old)
+        page = self.client.get(f"/?year={old.year}&month=3")
+        self.assertEqual((page.context["received_total"], page.context["profit"], len(page.context["months"])), (700, 700, 12))
+        self.assertEqual(page.context["subjects"][0]["total"], 700)
+        self.assertIn(old.year, page.context["years"])
+        self.assertNotContains(page, "Bugun kelmaganlar")
+        self.assertContains(page, "Xarajat kiritilmagan")
+
+    def test_future_or_invalid_month_opens_current(self):
+        for query in (f"year={self.next.year}&month={self.next.month}", "year=x&month=99"):
+            context = self.client.get(f"/?{query}").context
+            self.assertEqual((context["year"], context["month"], context["is_current"]), (self.today.year, self.today.month, True))
 
     def test_deleted_group_revenue_is_shown_and_empty_subject_hidden(self):
         Subject.objects.create(name="Bo'sh fan")
@@ -313,6 +333,13 @@ class DashboardTests(BaseCase):
         self.group.delete()
         subjects = self.client.get("/").context["subjects"]
         self.assertEqual([(s["name"], s["total"]) for s in subjects], [("O'chirilgan guruhlar", 300)])
+
+    def test_deleted_student_payment_does_not_inflate_percent(self):
+        self.enroll(self.this)
+        self.pay(self.this, 150)
+        Payment.objects.create(group=self.group, _student="O'chirilgan", year=self.this.year, month=str(self.this.month), amount=900)
+        context = self.client.get("/").context
+        self.assertEqual((context["paid_percent"], context["covered_total"], context["extra_paid"]), (50, 150, 900))
 
     def test_empty_database(self):
         self.assertEqual(self.client.get("/").status_code, 200)
