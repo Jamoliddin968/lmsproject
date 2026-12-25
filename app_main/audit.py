@@ -19,7 +19,7 @@ IGNORED_FIELDS = {"id", "created", "updated", "last_login", "_student", "_group"
 FIELD_LABELS = {
     "student": "Talaba", "group": "Guruh", "year": "Yil", "month": "Oy", "amount": "Summa", "paid_at": "Pul sanasi", "is_cancelled": "Bekor qilingan",
     "user": "Xodim", "category": "Turi", "description": "Ta'rif", "salary_year": "Maosh yili", "salary_month": "Maosh oyi",
-    "name": "Nomi", "subject": "Fan", "teacher": "Ustoz", "price": "Narx",
+    "name": "Nomi", "subject": "Fan", "teacher": "Ustoz", "price": "Narx", "opened_at": "Ochilgan sana",
     "first_name": "Ism", "last_name": "Familiya", "middle_name": "Otasining ismi", "email": "Email", "phone_number": "Telefon",
     "address": "Manzil", "profile_image": "Rasm", "role": "Rol", "is_active": "Faol", "is_staff": "Admin panelga kirish",
     "is_superuser": "Superadmin huquqi", "password": "Parol", "joined_at": "Qo'shilgan sana", "left_at": "Chiqqan sana",

@@ -62,6 +62,8 @@ class Group(models.Model):
     subject = models.ForeignKey(to=Subject, on_delete=models.PROTECT)
     teacher = models.ForeignKey(to=User, on_delete=models.PROTECT, null=True)
     price   = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # Guruh haqiqatan ochilgan kun, faqat ma'lumot uchun: qarz hisobi Enrollment.joined_at bo'yicha
+    opened_at = models.DateField(default=timezone.localdate)
 
     def __str__(self):
         return self.name

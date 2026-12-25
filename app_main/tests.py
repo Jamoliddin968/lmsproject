@@ -140,7 +140,7 @@ class OldDebtTests(BaseCase):
 
 class GroupTermTests(BaseCase):
     def edit_group(self, **kwargs):
-        data = {"name": "G1", "subject": self.subject.id, "teacher": self.teacher.id, "price": 300, "term_from": "current", **kwargs}
+        data = {"name": "G1", "subject": self.subject.id, "teacher": self.teacher.id, "opened_at": self.prev2, "price": 300, "term_from": "current", **kwargs}
         self.assertEqual(self.client.post(f"/edit-group/{self.group.id}/", data).status_code, 302)
         self.group.refresh_from_db()
 
@@ -391,6 +391,22 @@ class ExpenseDateTests(BaseCase):
         row = next(r for r in get_salary_rows(self.prev2.year, str(self.prev2.month)) if r["teacher"] == self.teacher)
         self.assertEqual(row["rest"], 0)
         self.assertEqual(self.client.get(f"/?year={self.prev.year}&month={self.prev.month}").context["month_expense"], 1000)
+
+
+class GroupOpenedAtTests(BaseCase):
+    def test_opened_at_is_editable_and_shown(self):
+        form = self.client.get("/add-group/").context["form"]
+        self.assertEqual(form["opened_at"].value(), self.today)
+
+        data = {"name": "G2", "subject": self.subject.id, "teacher": self.teacher.id, "price": 300, "opened_at": self.prev}
+        self.assertEqual(self.client.post("/add-group/", data).status_code, 302)
+        group = Group.objects.get(name="G2")
+        self.assertContains(self.client.get(f"/groups/{group.id}/"), f"Ochilgan: {self.prev:%d.%m.%Y}")
+
+        self.client.post(f"/edit-group/{group.id}/", {**data, "opened_at": self.prev2})
+        group.refresh_from_db()
+        self.assertEqual(group.opened_at, self.prev2)
+        self.assertIn("opened_at", self.client.post("/add-group/", {**data, "name": "G3", "opened_at": "0202-01-01"}).context["form"].errors)
 
 
 class AbsenceContactTests(BaseCase):

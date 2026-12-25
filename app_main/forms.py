@@ -39,10 +39,14 @@ class GroupForm(BaseForm):
 
     class Meta:
         model = Group
-        fields = ["name", "subject", "teacher", "price"]
+        fields = ["name", "subject", "teacher", "price", "opened_at"]
+        labels = {"opened_at": "Ochilgan sana"}
+        help_texts = {"opened_at": "Guruh o'qishni boshlagan kun. Qarz hisobiga ta'sir qilmaydi"}
+        widgets = {"opened_at": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["opened_at"].widget.attrs["class"] += " [color-scheme:dark]"
         if self.instance._state.adding:
             del self.fields["term_from"]
 
@@ -51,6 +55,13 @@ class GroupForm(BaseForm):
         if price < 0:
             raise ValidationError("Narx manfiy bo'lishi mumkin emas")
         return price
+
+    def clean_opened_at(self):
+        # Kelajakdagi sana mumkin: guruh oldindan kiritib qo'yilishi mumkin
+        opened_at = self.cleaned_data["opened_at"]
+        if not 2000 <= opened_at.year <= timezone.localdate().year + 1:
+            raise ValidationError("Yil noto'g'ri")
+        return opened_at
 
     def save(self, commit=True):
         # track_group_terms signali shu sanadan boshlab yangi shart yozadi
