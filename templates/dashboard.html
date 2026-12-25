@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %} Analitika {% endblock title %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+
+        <!-- Oylik tushum -->
+        <div class="flex flex-col gap-6 bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <h3 class="text-white font-semibold">Oylik tushum</h3>
+                    <p class="text-sm text-slate-400">{{ year }}-yil, so'mda</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-sm text-slate-400">Yil boshidan jami</p>
+                    <p class="text-xl font-bold text-white">{{ year_total_mln }} mln so'm</p>
+                </div>
+            </div>
+
+            <div class="flex gap-3">
+                <div class="h-64 flex flex-col justify-between text-xs text-slate-400 tabular-nums">
+                    {% for tick in axis %}
+                        <span class="h-0 flex items-center justify-end">{{ tick }} mln</span>
+                    {% endfor %}
+                </div>
+
+                <div class="flex-1 flex flex-col gap-3">
+                    <div class="relative h-64">
+                        <div class="absolute inset-0 flex flex-col justify-between">
+                            {% for tick in axis %}
+                                <div class="border-t {% if forloop.last %}border-slate-700{% else %}border-slate-800{% endif %}"></div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="absolute inset-0 flex items-end">
+                            {% for month in months %}
+                                <div tabindex="0" aria-label="{{ month.name }}: {{ month.total|intcomma }} so'm" class="group flex-1 h-full flex items-end justify-center cursor-pointer focus:outline-none">
+                                    <div class="relative w-6 rounded-t bg-indigo-500 group-hover:bg-indigo-400 group-focus:bg-indigo-400 transition" style="height: {% widthratio month.total axis_max 100 %}%">
+                                        <div class="hidden group-hover:block group-focus:block absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-10 whitespace-nowrap bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 shadow-lg">
+                                            <p class="text-sm font-semibold text-white">{{ month.total|intcomma }} so'm</p>
+                                            <p class="text-xs text-slate-400">{{ month.name }}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="flex">
+                        {% for month in months %}
+                            <span class="flex-1 text-center text-xs {% if forloop.last %}text-white font-medium{% else %}text-slate-400{% endif %}">{{ month.name }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+
+            <!-- Joriy oy to'lovlari -->
+            <div class="flex flex-col gap-6 bg-slate-900 border border-slate-800 rounded-xl p-6">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-white font-semibold">{{ month_name }} oyi to'lovlari</h3>
+                        <p class="text-sm text-slate-400">Joriy oy uchun kutilgan to'lovlar</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-3">
+                    <div class="flex items-end justify-between">
+                        <span class="text-5xl font-bold text-white">{{ paid_percent }}%</span>
+                        <span class="text-sm text-slate-400">to'langan</span>
+                    </div>
+                    <div class="h-2 rounded-full bg-indigo-500/20 overflow-hidden">
+                        <div class="h-full rounded-full bg-indigo-500" style="width: {{ paid_percent }}%"></div>
+                    </div>
+                    <p class="text-sm text-slate-400">{{ paid_total|intcomma }} / {{ expected_total|intcomma }} so'm</p>
+                </div>
+
+                <div class="flex flex-col gap-3 pt-4 border-t border-slate-800 text-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2 text-slate-300" title="To'liq to'langan talaba-guruh a'zoliklari">
+                            <span class="material-icons !text-xl text-green-400">check_circle</span>
+                            To'liq to'langan
+                        </span>
+                        <span class="text-white font-medium">{{ paid_count }} ta</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2 text-slate-300" title="To'liq to'lanmagan talaba-guruh a'zoliklari">
+                            <span class="material-icons !text-xl text-red-400">error</span>
+                            To'liq to'lanmagan
+                        </span>
+                        <span class="text-white font-medium">{{ unpaid_count }} ta</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2 text-slate-300">
+                            <span class="material-icons !text-xl text-slate-400">account_balance_wallet</span>
+                            Qarzdorlik
+                        </span>
+                        <span class="text-white font-medium">{{ debt|intcomma }} so'm</span>
+                    </div>
+                    <a href="/students/?debt=1" class="flex items-center justify-between mt-1 py-2 px-3 rounded-lg bg-red-500/10 text-red-300 hover:bg-red-500/20 transition">
+                        <span class="flex items-center gap-2">
+                            <span class="material-icons !text-xl">groups</span>
+                            Qarzdor talabalar: {{ debtors_count }} ta
+                        </span>
+                        <span class="material-icons !text-xl">chevron_right</span>
+                    </a>
+                </div>
+
+                <!-- Oylik hisobot: umumiy ko'rsatkichlar, guruhlar kesimi va oyning to'lovlari, davomat (4 varaqli Excel) -->
+                <form method="get" action="/reports/monthly/export/" class="flex flex-col gap-2 pt-4 border-t border-slate-800">
+                    <span class="text-sm text-slate-300">Oylik hisobot (Excel)</span>
+                    <div class="flex items-center gap-2">
+                        <select name="month" class="flex-1 min-w-0 bg-slate-950 text-white border border-slate-700 rounded-lg py-2 px-3 text-sm focus:outline-none focus:border-indigo-500">
+                            {% for value, label in report_months %}
+                                <option value="{{ value }}" {% if value == report_month %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <select name="year" class="bg-slate-950 text-white border border-slate-700 rounded-lg py-2 px-3 text-sm focus:outline-none focus:border-indigo-500">
+                            {% for y in report_years %}
+                                <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" title="Yuklab olish" class="flex items-center gap-1 py-2 px-3 border border-emerald-600/60 text-emerald-300 hover:bg-emerald-500/10 rounded-lg text-sm cursor-pointer transition">
+                            <span class="material-icons !text-lg">download</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Fanlar bo'yicha tushum -->
+            <div class="xl:col-span-2 flex flex-col gap-6 bg-slate-900 border border-slate-800 rounded-xl p-6">
+                <div>
+                    <h3 class="text-white font-semibold">Fanlar bo'yicha tushum</h3>
+                    <p class="text-sm text-slate-400">{{ year }}-yil davomida</p>
+                </div>
+
+                <div class="flex flex-col gap-4">
+                    {% for subject in subjects %}
+                        <div class="flex items-center gap-4 text-sm">
+                            <span class="w-28 shrink-0 text-slate-300">{{ subject.name }}</span>
+                            <div class="flex-1 h-3">
+                                <div class="h-full rounded-r bg-indigo-500" style="width: {% widthratio subject.total subjects_max 100 %}%"></div>
+                            </div>
+                            <span class="w-24 shrink-0 text-right text-slate-300 tabular-nums">{{ subject.mln }} mln</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Davomat -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+            <!-- Bugun kelmaganlar -->
+            <div class="flex flex-col gap-4 bg-slate-900 border border-slate-800 rounded-xl p-6">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-white font-semibold">Bugun kelmaganlar</h3>
+                        <p class="text-sm text-slate-400">Yo'qlama qilingan guruhlar: {{ today_lessons }} / {{ groups_count }}</p>
+                    </div>
+                    <span class="text-3xl font-bold {% if absent_today %}text-red-400{% else %}text-white{% endif %}">{{ absent_today|length }}</span>
+                </div>
+                <div class="flex flex-col max-h-72 overflow-y-auto border-t border-slate-800">
+                    {% for record in absent_today %}
+                        <a href="/groups/{{ record.lesson.group.id }}/attendance/" class="flex items-center justify-between gap-3 py-2.5 border-b border-slate-800 text-sm hover:bg-slate-800/40 transition">
+                            <span class="flex items-center gap-2 text-slate-200">
+                                <span class="material-icons !text-lg text-red-400">person_off</span>
+                                {{ record.student.full_name }}
+                            </span>
+                            <span class="text-xs text-slate-400">{{ record.lesson.group.name }}</span>
+                        </a>
+                    {% empty %}
+                        <p class="py-6 text-sm text-slate-500 text-center">
+                            {% if today_lessons %}Bugun hamma darsga kelgan{% else %}Bugun hali yo'qlama qilinmagan{% endif %}
+                        </p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Ketma-ket 3 marta kelmaganlar: o'qishni tashlab ketish xavfi -->
+            <div class="flex flex-col gap-4 bg-slate-900 border border-slate-800 rounded-xl p-6">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-white font-semibold">Ketma-ket 3 marta kelmaganlar</h3>
+                        <p class="text-sm text-slate-400">Guruhning oxirgi 3 darsiga kelmagan — bog'lanish kerak</p>
+                    </div>
+                    <span class="text-3xl font-bold {% if consecutive_absentees %}text-amber-300{% else %}text-white{% endif %}">{{ consecutive_absentees|length }}</span>
+                </div>
+                <div class="flex flex-col max-h-72 overflow-y-auto border-t border-slate-800">
+                    {% for item in consecutive_absentees %}
+                        <a href="/groups/{{ item.group.id }}/journal/" class="flex items-center justify-between gap-3 py-2.5 border-b border-slate-800 text-sm hover:bg-slate-800/40 transition">
+                            <span class="flex flex-col">
+                                <span class="flex items-center gap-2 text-slate-200">
+                                    <span class="material-icons !text-lg text-amber-300">warning</span>
+                                    {{ item.student.full_name }}
+                                </span>
+                                <span class="pl-7 text-xs text-slate-500">
+                                    {% for d in item.dates %}{{ d|date:"d.m" }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if item.student.phone_number %} · {{ item.student.phone_number }}{% endif %}
+                                </span>
+                            </span>
+                            <span class="text-xs text-slate-400">{{ item.group.name }}</span>
+                        </a>
+                    {% empty %}
+                        <p class="py-6 text-sm text-slate-500 text-center">Bunday talaba yo'q</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+        </div>
+    </div>
+{% endblock content %}

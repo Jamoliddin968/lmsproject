@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+		<!-- Tailwind CSS CDN link -->
+		<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+		<!-- Material Icons CDN link -->
+		<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+
+		<title>{% block page_title %}eSchool{% endblock page_title %}</title>
+	</head>
+	<body class="bg-slate-950 text-slate-200 antialiased">
+
+        <div class="w-full h-screen flex">
+			<aside class="h-full w-64 shrink-0 flex flex-col bg-slate-900 border-r border-slate-800">
+				<div class="flex items-center gap-3 h-16 px-6 border-b border-slate-800 text-white">
+					<span class="material-icons !text-3xl text-indigo-400">school</span>
+					<h2 class="text-lg font-bold tracking-tight">eSchool</h2>
+				</div>
+
+				<div class="flex-1 flex flex-col gap-1 p-3">
+					{% if is_admin %}
+					<a href="/" class="{% if request.path == '/' %}!bg-indigo-600 !text-white{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white active:scale-[0.98] transition">
+						<span class="material-icons !text-xl">dashboard</span>
+						<span>Analitika</span>
+					</a>
+					<a href="/subjects/" class="{% if request.path == '/subjects/' %}!bg-indigo-600 !text-white{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white active:scale-[0.98] transition">
+						<span class="material-icons !text-xl">menu_book</span>
+						<span>Fanlar</span>
+					</a>
+					<a href="/students/" class="{% if request.path == '/students/' %}!bg-indigo-600 !text-white{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white active:scale-[0.98] transition">
+						<span class="material-icons !text-xl">school</span>
+						<span>Talabalar</span>
+					</a>
+					{% endif %}
+					<a href="/groups/" class="{% if request.path == '/groups/' %}!bg-indigo-600 !text-white{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white active:scale-[0.98] transition">
+						<span class="material-icons !text-xl">groups</span>
+						<span>{% if is_admin %}Guruhlar{% else %}Guruhlarim{% endif %}</span>
+					</a>
+					{% if is_admin %}
+					<a href="/payments/" class="{% if request.path == '/payments/' %}!bg-indigo-600 !text-white{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white active:scale-[0.98] transition">
+						<span class="material-icons !text-xl">payments</span>
+						<span>To'lovlar</span>
+					</a>
+					<a href="/employees/" class="{% if request.path == '/employees/' %}!bg-indigo-600 !text-white{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white active:scale-[0.98] transition">
+						<span class="material-icons !text-xl">person</span>
+						<span>Xodimlar</span>
+					</a>
+					<a href="/expenses/" class="{% if request.path == '/expenses/' %}!bg-indigo-600 !text-white{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white active:scale-[0.98] transition">
+						<span class="material-icons !text-xl">trending_down</span>
+						<span>Xarajatlar</span>
+					</a>
+					{% endif %}
+
+					<!-- Tizimga kirgan foydalanuvchi va uning roli -->
+					<div class="mt-auto flex items-center gap-3 px-3 py-2.5 mb-1 rounded-lg bg-slate-800/50">
+						<span class="material-icons !text-2xl text-slate-400">account_circle</span>
+						<div class="flex flex-col min-w-0">
+							<span class="text-sm text-white truncate">{{ request.user.first_name }} {{ request.user.last_name }}</span>
+							<span class="text-xs text-slate-400">{{ request.user.get_role_display }}</span>
+						</div>
+					</div>
+					<a href="/users/logout/" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 active:scale-[0.98] transition">
+						<span class="material-icons !text-xl">logout</span>
+						<span>Chiqish</span>
+					</a>
+				</div>
+			</aside>
+			<div class="h-full flex-1 flex flex-col min-w-0">
+				<nav class="w-full h-16 shrink-0 bg-slate-900/60 border-b border-slate-800 flex flex-row items-center px-6">
+					<h2 class="text-white text-xl font-bold">{% block title %} {% endblock title %}</h2>
+				</nav>
+				<div class="w-full flex-1 overflow-y-auto">
+					{% block content %} {% endblock content %}
+				</div>
+			</div>
+		</div>
+
+    </body>
+</html>

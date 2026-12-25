@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %} Chiqim ma'lumotlari {% endblock title %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-center justify-between gap-4">
+            <a href="/expenses/" class="flex items-center gap-1 py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white active:scale-[0.98] rounded-lg transition">
+                <span class="material-icons !text-xl">arrow_back</span>
+                Orqaga
+            </a>
+            <div class="flex items-center gap-2">
+                <a href="/edit-expense/{{ expense.id }}/" class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                    <span class="material-icons !text-xl">edit</span>
+                    Tahrirlash
+                </a>
+                <a href="/delete-expense/{{ expense.id }}/" class="flex items-center gap-1 py-2 px-4 bg-red-600 hover:bg-red-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                    <span class="material-icons !text-xl">delete</span>
+                    O'chirish
+                </a>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-4 bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <div class="flex items-center gap-3">
+                <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">person</span>
+                <div class="flex flex-col">
+                    <span class="text-xs uppercase tracking-wider text-slate-400">Xodim F.I.Sh</span>
+                    <span class="text-white font-medium">{{ expense.get_user }}</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">payments</span>
+                <div class="flex flex-col">
+                    <span class="text-xs uppercase tracking-wider text-slate-400">Qiymat (UZS)</span>
+                    <span class="text-white font-medium">{{ expense.amount|intcomma }} so'm</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">event</span>
+                <div class="flex flex-col">
+                    <span class="text-xs uppercase tracking-wider text-slate-400">Yaratildi</span>
+                    <span class="text-white font-medium">{{ expense.created|date:"d.m.Y H:i" }}</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">manage_accounts</span>
+                <div class="flex flex-col">
+                    <span class="text-xs uppercase tracking-wider text-slate-400">Yaratgan inson</span>
+                    <span class="text-white font-medium">{{ expense.created_by }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-4 bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <div class="flex items-center gap-3">
+                <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">description</span>
+                <span class="text-xs uppercase tracking-wider text-slate-400">Ta'rif</span>
+            </div>
+            <p class="text-slate-200 leading-relaxed">
+                {{ expense.description|linebreaksbr }}
+            </p>
+            <div class="flex items-center gap-2 pt-4 border-t border-slate-800 text-sm text-slate-400">
+                <span class="material-icons !text-xl">update</span>
+                Oxirgi o'zgartirish:
+                <span class="text-slate-200">{{ expense.updated|date:"d.m.Y H:i" }}</span>
+            </div>
+        </div>
+    </div>
+{% endblock content %}

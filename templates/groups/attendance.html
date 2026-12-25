@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    Yo'qlama
+{% endblock title %}
+
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-center justify-between gap-4">
+            <a href="{{ group_url }}" class="flex items-center gap-1 py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white active:scale-[0.98] rounded-lg transition">
+                <span class="material-icons !text-xl">arrow_back</span>
+                Orqaga
+            </a>
+            <a href="{{ group_url }}journal/" class="flex items-center gap-1 py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white active:scale-[0.98] rounded-lg transition">
+                <span class="material-icons !text-xl">calendar_view_month</span>
+                Oylik jurnal
+            </a>
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+                <p class="text-sm font-semibold {% if message.tags == 'error' %}text-red-400{% else %}text-green-400{% endif %}">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+
+        <div class="grid grid-cols-1 xl:grid-cols-[1fr_280px] gap-6 items-start">
+            <form method="post" action="" id="attendance-form" class="flex flex-col gap-4">
+                {% csrf_token %}
+                <input type="hidden" name="date" value="{{ lesson_date|date:'Y-m-d' }}">
+
+                <!-- Sarlavha: guruh, sana tanlash va yo'qlama holati -->
+                <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-xl p-5">
+                    <div class="flex flex-col gap-1">
+                        <h2 class="text-lg font-semibold text-white">{{ group.name }}</h2>
+                        {% if lesson %}
+                            <span class="flex items-center gap-1 text-sm text-amber-300">
+                                <span class="material-icons !text-base">edit_note</span>
+                                Bu kun uchun yo'qlama qilingan — tahrirlash rejimi
+                            </span>
+                        {% else %}
+                            <span class="flex items-center gap-1 text-sm text-slate-400">
+                                <span class="material-icons !text-base">info</span>
+                                Hamma "Keldi" deb belgilangan — faqat kelmaganlarni o'zgartiring
+                            </span>
+                        {% endif %}
+                    </div>
+                    <label class="flex items-center gap-2 text-sm text-slate-300">
+                        Sana:
+                        <!-- Sana o'zgarsa, shu kunning yo'qlamasi ochiladi -->
+                        <input type="date" value="{{ lesson_date|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" data-date-switch
+                               class="bg-slate-950 text-white border border-slate-700 rounded-lg py-2 px-3 [color-scheme:dark] focus:outline-none focus:border-indigo-500">
+                    </label>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+                    <div class="flex items-center justify-between gap-4 py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
+                        <span class="font-semibold">Talabalar ({{ students|length }})</span>
+                        <div class="flex items-center gap-2 normal-case tracking-normal">
+                            <button type="button" data-mark-all="1" class="py-1 px-3 rounded-md border border-green-600/50 text-green-300 hover:bg-green-500/10 cursor-pointer transition">Hammasi keldi</button>
+                            <button type="button" data-mark-all="0" class="py-1 px-3 rounded-md border border-red-600/50 text-red-300 hover:bg-red-500/10 cursor-pointer transition">Hammasi kelmadi</button>
+                        </div>
+                    </div>
+
+                    {% for student in students %}
+                        <div class="flex items-center justify-between gap-4 py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
+                            <span class="flex items-center gap-3 min-w-0">
+                                <span class="w-6 text-slate-500 text-sm">{{ forloop.counter }}</span>
+                                <span class="truncate">{{ student.full_name }}</span>
+                                {% if student.is_unsaved %}
+                                    <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 text-xs" title="Guruhga bu yo'qlamadan keyin qo'shilgan">yangi</span>
+                                {% endif %}
+                            </span>
+                            <!-- Ikki holatli tanlov: Keldi / Kelmadi -->
+                            <span class="flex shrink-0 rounded-lg border border-slate-700 overflow-hidden text-sm">
+                                <label class="flex items-center gap-1 py-1.5 px-3 cursor-pointer text-slate-400 hover:text-white has-[:checked]:bg-green-600 has-[:checked]:text-white transition">
+                                    <input type="radio" name="student_{{ student.id }}" value="1" class="sr-only" {% if student.is_present %}checked{% endif %}>
+                                    <span class="material-icons !text-base">check</span>
+                                    Keldi
+                                </label>
+                                <label class="flex items-center gap-1 py-1.5 px-3 cursor-pointer text-slate-400 hover:text-white border-l border-slate-700 has-[:checked]:bg-red-600 has-[:checked]:text-white transition">
+                                    <input type="radio" name="student_{{ student.id }}" value="0" class="sr-only" {% if not student.is_present %}checked{% endif %}>
+                                    <span class="material-icons !text-base">close</span>
+                                    Kelmadi
+                                </label>
+                            </span>
+                        </div>
+                    {% empty %}
+                        <div class="flex flex-col items-center gap-2 py-10 border-t border-slate-800 text-slate-500">
+                            <span class="material-icons !text-4xl">group_off</span>
+                            <p class="text-sm">Guruhda talaba yo'q</p>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                {% if students %}
+                    <div class="flex items-center justify-end gap-4">
+                        <span class="text-sm text-slate-400">
+                            Keldi: <b data-count-present class="text-green-400">0</b> ·
+                            Kelmadi: <b data-count-absent class="text-red-400">0</b>
+                        </span>
+                        <button type="submit" class="flex items-center gap-1 py-2 px-5 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg cursor-pointer transition">
+                            <span class="material-icons !text-xl">save</span>
+                            Saqlash
+                        </button>
+                    </div>
+                {% endif %}
+            </form>
+
+            <!-- Oxirgi darslar: bosilsa o'sha kunning yo'qlamasi tahrirlash uchun ochiladi -->
+            <div class="flex flex-col bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+                <div class="py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400 font-semibold">Oxirgi darslar</div>
+                {% for item in recent_lessons %}
+                    <a href="?date={{ item.date|date:'Y-m-d' }}" class="flex items-center justify-between py-2.5 px-5 border-t border-slate-800 text-sm hover:bg-slate-800/40 transition {% if item.date == lesson_date %}bg-indigo-500/10 text-white{% else %}text-slate-300{% endif %}">
+                        <span>{{ item.date|date:"d.m.Y" }}</span>
+                        {% if item.absent_count %}
+                            <span class="text-xs text-red-400">{{ item.absent_count }} ta kelmadi</span>
+                        {% else %}
+                            <span class="text-xs text-green-400">hammasi keldi</span>
+                        {% endif %}
+                    </a>
+                {% empty %}
+                    <p class="py-6 px-5 border-t border-slate-800 text-sm text-slate-500">Hali yo'qlama qilinmagan</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const form = document.getElementById("attendance-form");
+            const radios = () => [...form.querySelectorAll('input[type="radio"]')];
+            const present = form.querySelector("[data-count-present]");
+            const absent = form.querySelector("[data-count-absent]");
+
+            function updateCounts() {
+                if (!present) return;
+                const checked = radios().filter((r) => r.checked);
+                present.textContent = checked.filter((r) => r.value === "1").length;
+                absent.textContent = checked.filter((r) => r.value === "0").length;
+            }
+
+            form.addEventListener("change", updateCounts);
+            form.querySelectorAll("[data-mark-all]").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    radios().filter((r) => r.value === btn.dataset.markAll).forEach((r) => (r.checked = true));
+                    updateCounts();
+                });
+            });
+
+            // Sana o'zgarsa — shu kunning yo'qlamasini ochish
+            form.querySelector("[data-date-switch]").addEventListener("change", (e) => {
+                if (e.target.value) window.location.search = "?date=" + e.target.value;
+            });
+
+            updateCounts();
+        })();
+    </script>
+{% endblock content %}

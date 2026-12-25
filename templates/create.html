@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+
+{% block title %} {{ title }} {% endblock title %}
+
+
+{% block content %}
+    <div class="p-6 w-full">
+        <form action="" method="post" enctype="multipart/form-data" class="flex flex-col gap-4 w-full max-w-md bg-slate-900 border border-slate-800 rounded-xl p-6">
+            {% csrf_token %}
+            {{ form }}
+
+            {% if messages %}
+                {% for message in messages %}
+                    <p class="text-sm font-semibold text-red-400">{{ message }}</p>
+                {% endfor %}
+            {% endif %}
+
+            <button class="self-end py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition cursor-pointer" type="submit">
+                Yaratish
+            </button>
+        </form>
+    </div>
+{% endblock content %}

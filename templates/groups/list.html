@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %} {% if is_admin %}Barcha guruhlar{% else %}Mening guruhlarim{% endif %} {% endblock title %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-center justify-between gap-4">
+            <form method="get" action="" class="flex items-center gap-2 w-full max-w-lg">
+                <input value="{{ search }}" name="search" placeholder="Guruh nomi yoki ustoz F.I.Sh." class="flex-1 bg-slate-900 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="search">
+                <button type="submit" class="py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg transition cursor-pointer">Qidiruv</button>
+            </form>
+            {% if is_admin %}
+                <a href="/add-group/" class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                    <span class="material-icons !text-xl">add</span>
+                    Qo'shish
+                </a>
+            {% endif %}
+        </div>
+        {% if messages %}
+            {% for message in messages %}
+                <p class="text-sm font-semibold {% if message.tags == 'error' %}text-red-400{% else %}text-green-400{% endif %}">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-12 items-center py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
+                <span class="col-span-2 font-semibold">#</span>
+                <span class="col-span-2 font-semibold text-start">Fan nomi</span>
+                <span class="col-span-2 font-semibold text-center">Ustoz</span>
+                <span class="col-span-2 font-semibold text-center">O'quvchilar soni</span>
+                <span class="col-span-2 font-semibold text-center">To'lov (so'm)</span>
+                <span class="col-span-2 font-semibold text-end">{% if is_admin %}Amallar{% endif %}</span>
+            </div>
+
+            {% for group in page_obj %}
+                <div class="grid grid-cols-12 items-center py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
+                    <span class="col-span-2 text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</span>
+                    <a    class="col-span-2 underline hover:no-underline" href="/groups/{{ group.id }}/">{{ group.name }}</a>
+                    <span class="col-span-2 flex items-center gap-1 justify-center">{{ group.teacher.full_name }}</span>
+                    <span class="col-span-2 flex items-center gap-1 justify-center">
+                        {% if group.student_set.count > 0 %}
+                            {{ group.student_set.count }} ta
+                        {% else %}
+                            -
+                        {% endif %}
+                    </span>
+                    <span class="col-span-2 flex items-center gap-1 justify-center">{{ group.price|intcomma }}</span>
+                    <span class="col-span-2 flex items-center gap-1 justify-end">
+                        {% if is_admin %}
+                            <a href="/edit-group/{{ group.id }}/">
+                                <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 cursor-pointer transition">edit</span>
+                            </a>
+                            <a href="/delete-group/{{ group.id }}/">
+                                <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-red-400 hover:bg-slate-800 cursor-pointer transition">delete</span>
+                            </a>
+                        {% endif %}
+                    </span>
+                </div>
+            {% empty %}
+                <div class="py-10 border-t border-slate-800 text-center text-slate-500 text-sm">
+                    {% if is_admin %}Guruhlar topilmadi{% else %}Sizga hali guruh biriktirilmagan{% endif %}
+                </div>
+            {% endfor %}
+
+            {% include 'components/_pagination.html' with page_obj=page_obj page_range=page_range %}
+
+        </div>
+    </div>
+{% endblock content %}

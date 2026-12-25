@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %} 
+    Barcha talabalar 
+{% endblock title %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-center justify-between gap-4">
+            <form method="get" action="" class="flex items-center gap-2 w-full max-w-2xl">
+                <input value="{{ search }}" name="search" placeholder="Ism, familiya, pochta manzili yoki telefon raqam" class="flex-1 min-w-0 bg-slate-900 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="search">
+                {% if only_debtors %}<input type="hidden" name="debt" value="1">{% endif %}
+                <button type="submit" class="py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg transition cursor-pointer">Qidiruv</button>
+
+                <!-- "Faqat qarzdorlar" filtri: yoqish/o'chirish, qidiruv matni saqlanadi -->
+                {% if only_debtors %}
+                    <a href="{% querystring debt=None page=None %}" class="shrink-0 flex items-center gap-1 py-2 px-3 bg-red-500/15 border border-red-500/40 text-red-300 hover:bg-red-500/25 rounded-lg whitespace-nowrap transition">
+                        <span class="material-icons !text-lg">close</span>
+                        Faqat qarzdorlar ({{ debtors_count }})
+                    </a>
+                {% else %}
+                    <a href="{% querystring debt=1 page=None %}" class="shrink-0 flex items-center gap-1 py-2 px-3 border border-slate-700 text-slate-300 hover:border-red-500/40 hover:text-red-300 rounded-lg whitespace-nowrap transition">
+                        <span class="material-icons !text-lg">warning</span>
+                        Faqat qarzdorlar ({{ debtors_count }})
+                    </a>
+                {% endif %}
+            </form>
+            <a href="/students/debtors/export/" title="{{ month_name }} oyi qarzdorlari ro'yxati (Excel)" class="shrink-0 flex items-center gap-1 py-2 px-4 border border-emerald-600/60 text-emerald-300 hover:bg-emerald-500/10 active:scale-[0.98] rounded-lg whitespace-nowrap transition">
+                <span class="material-icons !text-xl">download</span>
+                Qarzdorlar (Excel)
+            </a>
+            <a href="/add-student/" class="shrink-0 flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                <span class="material-icons !text-xl">add</span>
+                Qo'shish
+            </a>
+        </div>
+        {% if messages %}
+            {% for message in messages %}
+                <p class="text-sm font-semibold text-green-400">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-[35px_55px_1.5fr_1.3fr_1fr_1.1fr_1.2fr_1.1fr_1fr_75px] gap-x-3 items-center py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
+                <span class="font-semibold">#</span>
+                <span class="font-semibold text-center">Rasm</span>
+                <span class="font-semibold">Familiya</span>
+                <span class="font-semibold">Email</span>
+                <span class="font-semibold">Telefon raqam</span>
+                <span class="font-semibold">Manzil</span>
+                <span class="font-semibold">Guruhlar</span>
+                <span class="font-semibold text-center" title="{{ month_name }} oyi uchun to'lanmagan summa">Qarzdorlik ({{ month_name }})</span>
+                <span class="font-semibold text-center">Yaratilgan sanasi</span>
+                <span class="font-semibold text-end">Amallar</span>
+            </div>
+
+            {% for student in page_obj %}
+                <div class="grid grid-cols-[35px_55px_1.5fr_1.3fr_1fr_1.1fr_1.2fr_1.1fr_1fr_75px] gap-x-3 items-center py-3 px-5 border-t border-slate-800 text-sm text-slate-200 hover:bg-slate-800/40 transition">
+                    <span class="text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</span>
+                    <span class="flex justify-center"><span class="w-9 h-9 rounded-full bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-xs font-bold">AK</span></span>
+                    <span class="truncate">{{ student.full_name }}</span>
+                    <span class="truncate text-slate-300">{{ student.email }}</span>
+                    <span class="whitespace-nowrap">{{ student.phone_number }}</span>
+                    <span class="truncate text-slate-300">{{ student.address }}</span>
+                    <span class="flex flex-wrap gap-1 min-w-0">
+                        {% for group in student.groups.all %}
+                            <a href="/groups/{{ group.id }}/" title="{{ group.name }}" class="max-w-full truncate px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 text-xs hover:bg-indigo-500/30 hover:text-indigo-200 transition">{{ group.name }}</a>
+                        {% empty %}
+                            <span class="text-slate-500">-</span>
+                        {% endfor %}
+                    </span>
+                    <span class="text-center">
+                        {% if student.debt %}
+                            <span class="px-2 py-0.5 rounded-md bg-red-500/15 text-red-400 text-xs font-medium whitespace-nowrap">{{ student.debt|floatformat:0|intcomma }} so'm</span>
+                        {% elif student.groups.all %}
+                            <span class="px-2 py-0.5 rounded-md bg-green-500/15 text-green-400 text-xs">To'langan</span>
+                        {% else %}
+                            <span class="text-slate-500">-</span>
+                        {% endif %}
+                    </span>
+                    <span class="text-center text-xs text-slate-300">{{ student.created|date:"d.m.Y H:i" }}</span>
+                    <span class="flex items-center gap-1 justify-end">
+                        <a href="/edit-student/{{ student.id }}/"><span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 cursor-pointer transition">edit</span></a>
+                        <a href="/delete-student/{{ student.id }}/"><span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-red-400 hover:bg-slate-800 cursor-pointer transition">delete</span></a>
+                    </span>
+                </div>
+            {% endfor %}
+
+            {% include 'components/_pagination.html' with page_obj=page_obj page_range=page_range %}
+
+                   
+        </div>
+    </div>
+{% endblock content %}

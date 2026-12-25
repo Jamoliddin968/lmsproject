@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    Barcha xodimlar
+{% endblock title %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-center justify-between gap-4">
+            <form method="get" action="" class="flex items-center gap-2 w-full max-w-lg">
+                <input value="{{ search }}" name="search" placeholder="Ism, familiya, pochta manzili yoki telefon raqam" class="flex-1 bg-slate-900 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="search">
+                <button type="submit" class="py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg transition cursor-pointer">Qidiruv</button>
+            </form>
+            <a href="/add-employee/" class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                <span class="material-icons !text-xl">add</span>
+                Qo'shish
+            </a>
+        </div>
+        {% if messages %}
+            {% for message in messages %}
+                <p class="text-sm font-semibold {% if message.tags == 'error' %}text-red-400{% else %}text-green-400{% endif %}">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-[35px_55px_1.5fr_1.2fr_1fr_0.9fr_1.3fr_75px] items-center py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
+                <span class="font-semibold">#</span>
+                <span class="font-semibold text-center">Rasm</span>
+                <span class="font-semibold">F.I.Sh</span>
+                <span class="font-semibold">Telefon raqam</span>
+                <span class="font-semibold">Lavozim</span>
+                <span class="font-semibold text-center">Holati</span>
+                <span class="font-semibold text-center">Yaratilgan sanasi</span>
+                <span class="font-semibold text-end">Amallar</span>
+            </div>
+
+            {% for user in page_obj %}
+                <div class="grid grid-cols-[35px_55px_1.5fr_1.2fr_1fr_0.9fr_1.3fr_75px] items-center py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
+                    <span class="text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</span>
+                    <span class="flex justify-center">
+                        {% if user.profile_image %}
+                            <img src="{{ user.profile_image.url }}" alt="{{ user.full_name }}" class="w-9 h-9 rounded-full object-cover border border-slate-700">
+                        {% else %}
+                            <span class="w-9 h-9 rounded-full bg-slate-800 text-slate-400 flex items-center justify-center">
+                                <span class="material-icons !text-xl">person</span>
+                            </span>
+                        {% endif %}
+                    </span>
+                    <a href="/employees/{{ user.id }}/" class="truncate hover:text-indigo-400 transition">{{ user.full_name }}</a>
+                    <span class="whitespace-nowrap">{{ user.phone_number }}</span>
+                    <span><span class="px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-300 text-xs">{{ user.get_role_display }}</span></span>
+                    <span class="flex flex-col items-center gap-1">
+                        <span class="px-2 py-0.5 rounded-md bg-green-500/15 text-green-400 text-xs">{% if  user.is_active %} Faol {% else %} Faol emas {% endif %}</span>
+                        {% if not user.password or not user.has_usable_password %}
+                            <!-- Paroli yo'q xodim tizimga kira olmaydi: tahrirlash sahifasida parol o'rnatiladi -->
+                            <a href="/edit-employee/{{ user.id }}/" title="Bu xodim tizimga kira olmaydi. Parol o'rnatish uchun bosing" class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-xs whitespace-nowrap hover:bg-amber-500/25 transition">Parol yo'q</a>
+                        {% endif %}
+                    </span>
+                    <span class="text-center text-xs text-slate-300">{{ user.created|date:"d.m.Y H:i" }}</span>
+                    <span class="flex items-center gap-1 justify-end">
+                       <a href="/edit-employee/{{ user.id }}/"><span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 cursor-pointer transition">edit</span></a>
+                        <a href="/delete-employee/{{ user.id }}/"><span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-red-400 hover:bg-slate-800 cursor-pointer transition">delete</span></a>
+                    </span>
+                </div>
+            {% endfor %}
+
+            {% include 'components/_pagination.html' with page_obj=page_obj page_range=page_range %}
+                    
+        </div>
+    </div>
+{% endblock content %}

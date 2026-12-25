@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %} Barcha chiqimlar {% endblock title %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-start justify-between gap-4">
+            <div class="flex flex-col gap-3 w-full max-w-lg">
+                <div class="flex items-center gap-2">
+                    <input placeholder="Xodim F.I.Sh. yoki Chiqim ta'rifi" class="flex-1 bg-slate-900 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="search">
+                    <button class="py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg transition cursor-pointer">Qidiruv</button>
+                </div>
+                <div class="flex items-end gap-2">
+                    <label class="flex-1 flex flex-col gap-1">
+                        <span class="text-xs uppercase tracking-wider text-slate-400">Sanadan</span>
+                        <input class="w-full bg-slate-900 text-white border border-slate-700 rounded-lg py-2 px-4 [color-scheme:dark] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="date" name="date_from">
+                    </label>
+                    <label class="flex-1 flex flex-col gap-1">
+                        <span class="text-xs uppercase tracking-wider text-slate-400">Sanagacha</span>
+                        <input class="w-full bg-slate-900 text-white border border-slate-700 rounded-lg py-2 px-4 [color-scheme:dark] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="date" name="date_to">
+                    </label>
+                    <button class="py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg transition cursor-pointer">Filtrlash</button>
+                </div>
+            </div>
+            <a href="/add-expense/" class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                <span class="material-icons !text-xl">add</span>
+                Qo'shish
+            </a>
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+                <p class="text-sm font-semibold text-green-400">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-12 items-center py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
+                <span class="col-span-1 font-semibold">#</span>
+                <span class="col-span-3 font-semibold text-start">F.I.Sh</span>
+                <span class="col-span-2 font-semibold text-start">Qiymat (UZS)</span>
+                <span class="col-span-1 font-semibold text-center">Yaratildi</span>
+                <span class="col-span-3 font-semibold text-center">Yaratgan inson</span>
+                <span class="col-span-2 font-semibold text-end">O'zgartirish / O'chirish</span>
+            </div>
+
+            {% for expense in page_obj %}
+                <div class="grid grid-cols-12 items-center py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
+                    <span class="col-span-1 text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</span>
+                    <a class="col-span-3" href="/expenses/{{ expense.id }}/">{{ expense.get_user }}</a>
+                    <span class="col-span-2">{{ expense.amount|intcomma }}</span>
+                    <span class="col-span-1 text-center">{{ expense.created|date:"d.m.Y H:i" }}</span>
+                    <span class="col-span-3 text-center">{{ expense.created_by }}</span>
+                    <span class="col-span-2 flex items-center gap-1 justify-end">
+                        <a href="/edit-expense/{{ expense.id }}/">
+                            <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 cursor-pointer transition">edit</span>
+                        </a>
+                        <a href="/delete-expense/{{ expense.id }}/">
+                            <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-red-400 hover:bg-slate-800 cursor-pointer transition">delete</span>
+                        </a>
+                    </span>
+                </div>
+            {% endfor %}
+
+            {% include 'components/_pagination.html' with page_obj=page_obj page_range=page_range %}
+
+        </div>
+    </div>
+{% endblock content %}

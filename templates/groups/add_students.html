@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    Guruhga talaba qo'shish
+{% endblock title %}
+
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-center justify-between gap-4">
+            <a href="/groups/{{ group.id }}/" class="flex items-center gap-1 py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white active:scale-[0.98] rounded-lg transition">
+                <span class="material-icons !text-xl">arrow_back</span>
+                Orqaga
+            </a>
+            <!-- Ro'yxatda yo'q talaba uchun: guruhi oldindan tanlangan yaratish formasi, saqlangach shu guruhga qaytadi -->
+            <a href="/add-student/?group={{ group.id }}&next={{ group_url|urlencode }}" class="flex items-center gap-1 py-2 px-4 border border-indigo-500/50 text-indigo-300 hover:bg-indigo-500/10 active:scale-[0.98] rounded-lg transition">
+                <span class="material-icons !text-xl">person_add_alt</span>
+                Yangi talaba yaratish
+            </a>
+        </div>
+
+        <div class="flex flex-col gap-1">
+            <h2 class="text-lg font-semibold text-white">"{{ group.name }}" guruhiga talaba qo'shish</h2>
+            <p class="text-sm text-slate-400">Bu guruhda hali bo'lmagan talabalar ko'rsatilgan. Bir nechtasini belgilab, birdaniga qo'shishingiz mumkin.</p>
+        </div>
+
+        <form method="get" action="" class="flex items-center gap-2 w-full max-w-lg">
+            <input value="{{ search }}" name="search" placeholder="F.I.Sh yoki Tel. raqam" class="flex-1 bg-slate-900 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="search">
+            <button type="submit" class="py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg transition cursor-pointer">Qidiruv</button>
+        </form>
+
+        {% if messages %}
+            {% for message in messages %}
+                <p class="text-sm font-semibold {% if message.tags == 'error' %}text-red-400{% else %}text-green-400{% endif %}">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+
+        <form method="post" action="" id="add-students-form" class="flex flex-col gap-4">
+            {% csrf_token %}
+
+            <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+                <label class="grid grid-cols-[40px_2fr_1.2fr_2fr] gap-x-3 items-center py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400 cursor-pointer">
+                    <input type="checkbox" data-select-all class="size-4 accent-indigo-500 cursor-pointer" title="Hammasini tanlash">
+                    <span class="font-semibold">F.I.Sh</span>
+                    <span class="font-semibold">Tel. raqam</span>
+                    <span class="font-semibold">Hozirgi guruhlari</span>
+                </label>
+
+                {% for student in students %}
+                    <label class="grid grid-cols-[40px_2fr_1.2fr_2fr] gap-x-3 items-center py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 has-[:checked]:bg-indigo-500/10 cursor-pointer transition">
+                        <input type="checkbox" name="students" value="{{ student.id }}" data-student class="size-4 accent-indigo-500 cursor-pointer">
+                        <span>{{ student.full_name }}</span>
+                        <span class="whitespace-nowrap">{{ student.phone_number|default:"-" }}</span>
+                        <span class="flex flex-wrap gap-1">
+                            {% for g in student.groups.all %}
+                                <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 text-xs">{{ g.name }}</span>
+                            {% empty %}
+                                <span class="text-slate-500 text-sm">Guruhsiz</span>
+                            {% endfor %}
+                        </span>
+                    </label>
+                {% empty %}
+                    <div class="flex flex-col items-center gap-2 py-10 border-t border-slate-800 text-slate-500">
+                        <span class="material-icons !text-4xl">person_search</span>
+                        <p class="text-sm">{% if search %}"{{ search }}" bo'yicha talaba topilmadi{% else %}Qo'shish uchun talaba qolmadi: barcha talabalar shu guruhda{% endif %}</p>
+                    </div>
+                {% endfor %}
+            </div>
+
+            {% if students %}
+                <div class="flex items-center justify-end gap-3">
+                    <span data-selected-count class="text-sm text-slate-400">0 ta tanlandi</span>
+                    <button type="submit" data-submit disabled class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] text-white font-medium rounded-lg transition cursor-pointer">
+                        <span class="material-icons !text-xl">group_add</span>
+                        Tanlanganlarni qo'shish
+                    </button>
+                </div>
+            {% endif %}
+        </form>
+    </div>
+
+    <script>
+        // Tanlanganlar sonini ko'rsatish, "hammasini tanlash" va hech kim tanlanmaganda tugmani o'chirib qo'yish
+        (function () {
+            const form = document.getElementById("add-students-form");
+            const boxes = [...form.querySelectorAll("[data-student]")];
+            const selectAll = form.querySelector("[data-select-all]");
+            const counter = form.querySelector("[data-selected-count]");
+            const submit = form.querySelector("[data-submit]");
+            if (!boxes.length) { selectAll.disabled = true; return; }
+
+            function update() {
+                const n = boxes.filter((b) => b.checked).length;
+                counter.textContent = `${n} ta tanlandi`;
+                submit.disabled = n === 0;
+                selectAll.checked = n === boxes.length;
+                selectAll.indeterminate = n > 0 && n < boxes.length;
+            }
+
+            selectAll.addEventListener("change", () => {
+                boxes.forEach((b) => (b.checked = selectAll.checked));
+                update();
+            });
+            boxes.forEach((b) => b.addEventListener("change", update));
+            update();
+        })();
+    </script>
+{% endblock content %}

@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}
+    Guruh ma'lumotlari
+{% endblock title %}
+
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-center justify-between gap-4">
+            <a href="/groups/" class="flex items-center gap-1 py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white active:scale-[0.98] rounded-lg transition">
+                <span class="material-icons !text-xl">arrow_back</span>
+                Orqaga
+            </a>
+            {% if is_admin %}
+            <div class="flex items-center gap-2">
+                <a href="/edit-group/{{ group.id }}/" class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                    <span class="material-icons !text-xl">edit</span>
+                    Tahrirlash
+                </a>
+                <a href="/delete-group/{{ group.id }}/" class="flex items-center gap-1 py-2 px-4 bg-red-600 hover:bg-red-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                    <span class="material-icons !text-xl">delete</span>
+                    O'chirish
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="flex flex-col gap-6 w-full">
+            <div class="grid grid-cols-5 gap-4 bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <div class="flex items-center gap-3">
+                    <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">groups</span>
+                    <div class="flex flex-col">
+                        <span class="text-xs uppercase tracking-wider text-slate-400">Guruh nomi</span>
+                        <span class="text-white font-medium">{{ group.name }}</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">menu_book</span>
+                    <div class="flex flex-col">
+                        <span class="text-xs uppercase tracking-wider text-slate-400">Fan</span>
+                        <span class="text-white font-medium">{{ group.subject.name }}</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">person</span>
+                    <div class="flex flex-col">
+                        <span class="text-xs uppercase tracking-wider text-slate-400">Ustoz</span>
+                        <span class="text-white font-medium">{{ group.teacher.full_name }}</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">payments</span>
+                    <div class="flex flex-col">
+                        <span class="text-xs uppercase tracking-wider text-slate-400">Narxi</span>
+                        <span class="text-white font-medium">{{ group.price|intcomma }} so'm</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    {% if debtors_count %}
+                        <span class="material-icons !text-xl p-2 rounded-lg bg-red-500/10 text-red-400">warning</span>
+                    {% else %}
+                        <span class="material-icons !text-xl p-2 rounded-lg bg-green-500/10 text-green-400">check_circle</span>
+                    {% endif %}
+                    <div class="flex flex-col">
+                        <span class="text-xs uppercase tracking-wider text-slate-400">Qarzdorlar ({{ month_name }})</span>
+                        {% if debtors_count %}
+                            <span class="text-red-400 font-medium">{{ debtors_count }} ta · {{ debt_total|floatformat:0|intcomma }} so'm</span>
+                        {% else %}
+                            <span class="text-green-400 font-medium">Qarzdor yo'q</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-full flex items-center justify-between gap-4">
+                <form method="get" action="" class="flex items-center gap-2 w-full max-w-lg">
+                    <input value="{{ search }}" name="search" placeholder="F.I.Sh yoki Tel. raqam" class="flex-1 bg-slate-900 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="search">
+                    <button type="submit" class="py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg transition cursor-pointer">Qidiruv</button>
+                </form>
+                <div class="flex items-center gap-2">
+                    <!-- Yo'qlama: bugungi dars belgilangan bo'lsa — yashil, aks holda asosiy rangda -->
+                    {% if today_lesson %}
+                        <a href="/groups/{{ group.id }}/attendance/" title="Bugungi yo'qlama qilingan — tahrirlash" class="flex items-center gap-1 py-2 px-4 border border-green-600/60 text-green-300 hover:bg-green-500/10 active:scale-[0.98] font-medium rounded-lg transition">
+                            <span class="material-icons !text-xl">task_alt</span>
+                            Yo'qlama qilingan
+                        </a>
+                    {% else %}
+                        <a href="/groups/{{ group.id }}/attendance/" class="flex items-center gap-1 py-2 px-4 bg-green-600 hover:bg-green-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                            <span class="material-icons !text-xl">fact_check</span>
+                            Yo'qlama
+                        </a>
+                    {% endif %}
+                    <a href="/groups/{{ group.id }}/journal/" class="flex items-center gap-1 py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white active:scale-[0.98] rounded-lg transition">
+                        <span class="material-icons !text-xl">calendar_view_month</span>
+                        Jurnal
+                    </a>
+                    {% if is_admin %}
+                        <a href="/groups/{{ group.id }}/add-students/" class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                            <span class="material-icons !text-xl">person_add</span>
+                            O'quvchi qo'shish
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if messages %}
+                {% for message in messages %}
+                    <p class="text-sm font-semibold {% if message.tags == 'error' %}text-red-400{% else %}text-green-400{% endif %}">{{ message }}</p>
+                {% endfor %}
+            {% endif %}
+
+            <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+                <div class="grid grid-cols-12 items-center py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
+                    <span class="col-span-1 font-semibold">#</span>
+                    <span class="col-span-3 font-semibold text-center">F.I.Sh</span>
+                    <span class="col-span-2 font-semibold text-center">Tel. raqam</span>
+                    <span class="col-span-2 font-semibold text-center">Davomat ({{ month_name }})</span>
+                    <span class="col-span-2 font-semibold text-center">To'lov ({{ month_name }})</span>
+                    <span class="col-span-2 font-semibold text-end">{% if is_admin %}Amallar{% endif %}</span>
+                </div>
+
+                {% for student in students %}
+                    <div class="grid grid-cols-12 items-center py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
+                        <span class="col-span-1 text-slate-400">{{ forloop.counter }}</span>
+                        <span class="col-span-3 text-center">{{ student.full_name }}</span>
+                        <span class="col-span-2 text-center">
+                            {% if student.phone_number %}
+                                {{ student.phone_number }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </span>
+                        <!-- Davomat: keldi / yo'qlama qilingan darslar (shu oy) -->
+                        <span class="col-span-2 text-center">
+                            {% if student.att %}
+                                <span class="{% if student.att.present == student.att.total %}text-green-400{% elif student.att.present == 0 %}text-red-400{% else %}text-amber-300{% endif %}">{{ student.att.present }} / {{ student.att.total }}</span>
+                            {% else %}
+                                <span class="text-slate-500">-</span>
+                            {% endif %}
+                        </span>
+                        <!-- To'liq to'lagan — yashil, qarzi bor — qizil va qolgan qarz ko'rsatiladi -->
+                        <span class="col-span-2 flex flex-col items-center {% if student.debt %}text-red-400{% else %}text-green-500{% endif %}">
+                            <span>{{ student.paid|floatformat:0|intcomma }} / {{ group.price|floatformat:0|intcomma }}</span>
+                            {% if student.debt %}
+                                <span class="text-xs text-red-400/80">Qarz: {{ student.debt|floatformat:0|intcomma }}</span>
+                            {% endif %}
+                        </span>
+                        <span class="col-span-2 flex items-center gap-1 justify-end">
+                            {% if is_admin %}
+                            <!-- To'lov qo'shish: talaba, guruh, joriy yil/oy va qolgan qarz oldindan to'ldiriladi -->
+                            <a href="/add-payment/?student={{ student.id }}&group={{ group.id }}&year={{ year }}&month={{ month }}{% if student.debt %}&amount={{ student.debt|floatformat:0 }}{% endif %}&next={{ request.path|urlencode }}" title="To'lov qo'shish">
+                                <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-green-400 hover:bg-slate-800 cursor-pointer transition">payments</span>
+                            </a>
+                            <a href="/edit-student/{{ student.id }}/?next={{ request.path|urlencode }}" title="Talaba ma'lumotlarini tahrirlash">
+                                <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 cursor-pointer transition">edit</span>
+                            </a>
+                            <a href="/groups/{{ group.id }}/remove-student/{{ student.id }}/" title="Guruhdan chiqarish">
+                                <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-red-400 hover:bg-slate-800 cursor-pointer transition">person_remove</span>
+                            </a>
+                            {% endif %}
+                        </span>
+                    </div>
+                {% empty %}
+                    <div class="flex flex-col items-center gap-2 py-10 border-t border-slate-800 text-slate-500">
+                        <span class="material-icons !text-4xl">group_off</span>
+                        <p class="text-sm">{% if search %}"{{ search }}" bo'yicha talaba topilmadi{% else %}Bu guruhda hali talaba yo'q{% endif %}</p>
+                    </div>
+                {% endfor %}
+
+            </div>
+        </div>
+    </div>
+{% endblock content %}

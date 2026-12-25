@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    Davomat jurnali
+{% endblock title %}
+
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-center justify-between gap-4">
+            <a href="/groups/{{ group.id }}/" class="flex items-center gap-1 py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white active:scale-[0.98] rounded-lg transition">
+                <span class="material-icons !text-xl">arrow_back</span>
+                Orqaga
+            </a>
+            <a href="/groups/{{ group.id }}/attendance/" class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                <span class="material-icons !text-xl">fact_check</span>
+                Bugungi yo'qlama
+            </a>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <div class="flex flex-col gap-1">
+                <h2 class="text-lg font-semibold text-white">{{ group.name }} — davomat jurnali</h2>
+                <p class="text-sm text-slate-400">{{ lessons|length }} ta dars · sana ustiga bosib, o'sha kun yo'qlamasini tahrirlash mumkin</p>
+            </div>
+            <!-- Oylar bo'yicha o'tish -->
+            <div class="flex items-center gap-2">
+                <a href="?year={{ prev.year }}&month={{ prev.month }}" title="Oldingi oy" class="flex items-center justify-center size-9 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 transition">
+                    <span class="material-icons !text-xl">chevron_left</span>
+                </a>
+                <span class="min-w-36 text-center text-white font-medium">{{ month_label }} {{ year }}</span>
+                <a href="?year={{ next.year }}&month={{ next.month }}" title="Keyingi oy" class="flex items-center justify-center size-9 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 transition">
+                    <span class="material-icons !text-xl">chevron_right</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+            {% if lessons %}
+                <table class="w-full text-sm border-collapse">
+                    <thead>
+                        <tr class="bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
+                            <th class="sticky left-0 z-10 bg-slate-800 text-left font-semibold py-3 px-5 min-w-64">F.I.Sh</th>
+                            {% for lesson in lessons %}
+                                <th class="font-semibold py-2 px-1 min-w-10">
+                                    <a href="/groups/{{ group.id }}/attendance/?date={{ lesson.date|date:'Y-m-d' }}" title="{{ lesson.date|date:'d.m.Y' }} yo'qlamasini tahrirlash" class="flex flex-col items-center hover:text-white transition">
+                                        <span class="text-sm text-slate-200 normal-case">{{ lesson.date|date:"j" }}</span>
+                                        <span class="text-[10px] normal-case">{{ lesson.weekday }}</span>
+                                    </a>
+                                </th>
+                            {% endfor %}
+                            <th class="font-semibold py-3 px-3 text-center">Keldi</th>
+                            <th class="font-semibold py-3 px-4 text-center">%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in students %}
+                            <tr class="border-t border-slate-800 hover:bg-slate-800/40 transition">
+                                <td class="sticky left-0 z-10 bg-slate-900 py-2.5 px-5 text-slate-200 whitespace-nowrap">{{ student.full_name }}</td>
+                                {% for cell in student.cells %}
+                                    <td class="text-center py-2.5 px-1">
+                                        {% if cell is True %}
+                                            <span class="material-icons !text-lg text-green-400" title="Keldi">check</span>
+                                        {% elif cell is False %}
+                                            <span class="material-icons !text-lg text-red-400" title="Kelmadi">close</span>
+                                        {% else %}
+                                            <span class="text-slate-600" title="Belgilanmagan (guruhga keyin qo'shilgan)">·</span>
+                                        {% endif %}
+                                    </td>
+                                {% endfor %}
+                                <td class="text-center py-2.5 px-3 text-slate-300 whitespace-nowrap">{{ student.present }} / {{ student.total }}</td>
+                                <td class="text-center py-2.5 px-4 font-medium {% if student.percent is None %}text-slate-500{% elif student.percent >= 80 %}text-green-400{% elif student.percent >= 50 %}text-amber-300{% else %}text-red-400{% endif %}">
+                                    {% if student.percent is None %}-{% else %}{{ student.percent }}%{% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <div class="flex flex-col items-center gap-2 py-12 text-slate-500">
+                    <span class="material-icons !text-4xl">event_busy</span>
+                    <p class="text-sm">{{ month_label }} {{ year }} da hali yo'qlama qilinmagan</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <p class="flex items-center gap-4 text-xs text-slate-500">
+            <span class="flex items-center gap-1"><span class="material-icons !text-base text-green-400">check</span> Keldi</span>
+            <span class="flex items-center gap-1"><span class="material-icons !text-base text-red-400">close</span> Kelmadi</span>
+            <span class="flex items-center gap-1"><span class="text-slate-500">·</span> Belgilanmagan (guruhga keyin qo'shilgan)</span>
+        </p>
+    </div>
+{% endblock content %}

@@ -1,0 +1,14 @@
+.env
+.DS_Store
+
+# Ma'lumotlar bazasi va zaxira nusxalari
+db.sqlite3
+db.sqlite3.*
+*.backup-*
+
+# Foydalanuvchilar yuklagan fayllar
+media/
+
+.venv/
+__pycache__/
+*.pyc

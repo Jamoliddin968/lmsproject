@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+		<!-- Tailwind CSS CDN link -->
+		<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+		<!-- Material Icons CDN link -->
+		<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+
+		<title>Ro'yxatdan o'tish</title>
+	</head>
+	<body class="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200 antialiased p-4">
+
+		<form action="" method="post" class="flex flex-col gap-3 w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl shadow-black/40 p-8">
+			<h2 class="font-semibold text-center mb-3 text-2xl text-white">Ro'yxatdan o'tish</h2>
+			{% csrf_token %}
+			<input class="w-full bg-slate-950 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2.5 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="text" name="first_name" placeholder="Ism">
+			<input class="w-full bg-slate-950 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2.5 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="text" name="last_name" placeholder="Familiya">
+			<input class="w-full bg-slate-950 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2.5 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="text" name="phone_number" placeholder="Tel. raqam">
+			<input class="w-full bg-slate-950 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2.5 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="password" name="password" placeholder="Parol">
+
+			{% if messages %}
+				{% for message in messages %}
+					<p class="text-sm font-semibold text-red-400">{{ message }}</p>
+				{% endfor %}
+			{% endif %}
+
+			<button class="mt-2 w-full bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg py-2.5 transition cursor-pointer" type="submit">Ro'yxatdan o'tish</button>
+		</form>
+
+	</body>
+</html>

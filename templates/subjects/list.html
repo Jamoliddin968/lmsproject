@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+
+{% block title %} Barcha fanlar {% endblock title %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-center justify-between gap-4">
+            <form method="get" action="" class="flex items-center gap-2 w-full max-w-lg">
+                <input value="{{ search }}" name="search" placeholder="Fan nomi" class="flex-1 bg-slate-900 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="search">
+                <button type="submit" class="py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg transition cursor-pointer">Qidiruv</button>
+            </form>
+            <a href="/add-subject/" class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                <span class="material-icons !text-xl">add</span>
+                Qo'shish
+            </a>
+        </div>
+        {% if messages %}
+            {% for message in messages %}
+                <p class="text-sm font-semibold text-green-400">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-12 items-center py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
+                <span class="col-span-2 font-semibold">#</span>
+                <span class="col-span-4 font-semibold text-start">Fan nomi</span>
+                <span class="col-span-2 font-semibold text-center">Yaratilgan sanasi</span>
+                <span class="col-span-2 font-semibold text-end">O'zgartirish / O'chirish</span>
+            </div>
+
+            {% for subject in page_obj %}
+                <div class="grid grid-cols-12 items-center py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
+                    <span class="col-span-2 text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</span>
+                    <span class="col-span-4">{{ subject.name }}</span>
+                    <span class="col-span-2 flex items-center gap-1 justify-center">{{ subject.created|date:"d.m.Y H:i" }}</span>
+                    <span class="col-span-2 flex items-center gap-1 justify-center">{{ subject.updated|date:"d.m.Y H:i" }}</span>
+                    <span class="col-span-2 flex items-center gap-1 justify-end">
+                        <a href="/edit-subject/{{ subject.id }}/">
+                            <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 cursor-pointer transition">edit</span>
+                        </a>
+                        <a href="/delete-subject/{{ subject.id }}/">
+                            <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-red-400 hover:bg-slate-800 cursor-pointer transition">delete</span>
+                        </a>
+                    </span>
+                </div>
+            {% endfor %}
+
+            {% include 'components/_pagination.html' with page_obj=page_obj page_range=page_range %}
+
+        </div>
+    </div>
+{% endblock content %}

@@ -1,0 +1,483 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %} Barcha to'lovlar {% endblock title %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-start justify-between gap-4">
+            <form method="get" action="" id="payments-filter" class="flex flex-col gap-3 w-full max-w-4xl">
+                <div class="flex items-center gap-2 w-full">
+                    <input value="{{ search }}" name="search" placeholder="O'quvchi F.I.Sh. yoki Guruh nomi" class="flex-1 min-w-0 bg-slate-900 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition" type="search">
+
+                    <!-- Guruh bo'yicha filtr: tanlangan guruh id si yashirin "group" maydoni orqali yuboriladi -->
+                    <div class="js-select relative shrink-0">
+                        <input type="hidden" name="group" value="{{ selected_group.id|default:'' }}" data-gs-value>
+                        <button type="button" data-gs-toggle aria-haspopup="listbox" aria-expanded="false" class="flex items-center gap-1 w-60 bg-slate-900 border border-slate-700 rounded-lg py-2 pl-4 pr-2 text-left hover:border-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 cursor-pointer transition">
+                            <span class="text-slate-400 shrink-0">Guruh:</span>
+                            <span class="flex-1 truncate {% if selected_group %}text-white{% else %}text-slate-200{% endif %}">{{ selected_group.name|default:"Barcha guruhlar" }}</span>
+                            <span data-gs-arrow class="material-icons !text-xl text-slate-400 transition">arrow_drop_down</span>
+                        </button>
+
+                        <ul data-gs-list role="listbox" class="hidden absolute right-0 top-full mt-2 z-30 w-72 max-h-72 overflow-y-auto py-1 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl shadow-black/50">
+                            <li>
+                                <button type="button" role="option" data-gs-option="" class="gs-option {% if not selected_group %}is-active{% endif %}">Barcha guruhlar</button>
+                            </li>
+                            {% for group in groups %}
+                                <li>
+                                    <button type="button" role="option" data-gs-option="{{ group.id }}" class="gs-option {% if selected_group and selected_group.id == group.id %}is-active{% endif %}">{{ group.name }}</button>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    <!-- Oy bo'yicha filtr: tanlangan oy raqami ("1".."12") yashirin "month" maydoni orqali yuboriladi -->
+                    <div class="js-select relative shrink-0">
+                        <input type="hidden" name="month" value="{{ selected_month }}" data-gs-value>
+                        <button type="button" data-gs-toggle aria-haspopup="listbox" aria-expanded="false" class="flex items-center gap-1 w-44 bg-slate-900 border border-slate-700 rounded-lg py-2 pl-4 pr-2 text-left hover:border-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 cursor-pointer transition">
+                            <span class="text-slate-400 shrink-0">Oy:</span>
+                            <span class="flex-1 truncate {% if selected_month %}text-white{% else %}text-slate-200{% endif %}">{{ selected_month_label|default:"Barchasi" }}</span>
+                            <span data-gs-arrow class="material-icons !text-xl text-slate-400 transition">arrow_drop_down</span>
+                        </button>
+
+                        <ul data-gs-list role="listbox" class="hidden absolute right-0 top-full mt-2 z-30 w-48 max-h-[36rem] overflow-y-auto py-1 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl shadow-black/50">
+                            <li>
+                                <button type="button" role="option" data-gs-option="" class="gs-option {% if not selected_month %}is-active{% endif %}">Barcha oylar</button>
+                            </li>
+                            {% for value, label in months %}
+                                <li>
+                                    <button type="button" role="option" data-gs-option="{{ value }}" class="gs-option {% if selected_month == value %}is-active{% endif %}">{{ label }}</button>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    <button type="submit" class="py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg transition cursor-pointer">Qidiruv</button>
+                </div>
+
+                <!-- Sana oralig'i tanlagichi: serverga yashirin date_from / date_to (YYYY-MM-DD) yuboriladi -->
+                <div class="flex items-center gap-3 w-full">
+                <div id="date-picker" class="relative flex-1 min-w-0">
+                    <input type="hidden" name="date_from" value="{{ date_from }}" data-dp-from>
+                    <input type="hidden" name="date_to" value="{{ date_to }}" data-dp-to>
+
+                    <div class="flex items-center w-full bg-slate-900 border border-slate-700 rounded-lg focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30 transition">
+                        <input data-dp-input type="text" autocomplete="off" placeholder="kk.oo.yyyy - kk.oo.yyyy" class="flex-1 min-w-0 bg-transparent text-white placeholder:text-slate-500 py-2 pl-4 pr-2 focus:outline-none">
+                        <button type="button" data-dp-clear title="Sanani tozalash" class="hidden p-1 rounded-md text-slate-500 hover:text-red-400 cursor-pointer transition">
+                            <span class="material-icons !text-lg">close</span>
+                        </button>
+                        <button type="button" data-dp-toggle title="Kalendarni ochish" class="p-2 mr-1 rounded-md text-slate-400 hover:text-indigo-400 cursor-pointer transition">
+                            <span class="material-icons !text-xl">calendar_month</span>
+                        </button>
+                    </div>
+
+                    <div data-dp-panel class="hidden absolute left-0 top-full mt-2 z-30 flex bg-slate-900 border border-slate-700 rounded-xl shadow-2xl shadow-black/50 overflow-hidden">
+                        <div class="w-48 flex flex-col border-r border-slate-800 py-2">
+                            <button type="button" data-dp-preset="today" class="dp-preset">Bugun</button>
+                            <button type="button" data-dp-preset="yesterday" class="dp-preset">Kecha</button>
+                            <button type="button" data-dp-preset="last7" class="dp-preset">Oxirgi 7 kun</button>
+                            <button type="button" data-dp-preset="last30" class="dp-preset">Oxirgi 30 kun</button>
+                            <button type="button" data-dp-preset="thisMonth" class="dp-preset">Joriy oy</button>
+                            <button type="button" data-dp-preset="lastMonth" class="dp-preset">O'tgan oy</button>
+                        </div>
+
+                        <div class="w-[22rem] flex flex-col gap-3 p-4">
+                            <div class="flex items-center justify-between">
+                                <button type="button" data-dp-prev title="Oldingi oy" class="flex items-center justify-center size-8 rounded-full text-indigo-400 hover:bg-slate-800 cursor-pointer transition">
+                                    <span class="material-icons !text-xl">chevron_left</span>
+                                </button>
+                                <span data-dp-title class="text-white font-medium"></span>
+                                <button type="button" data-dp-next title="Keyingi oy" class="flex items-center justify-center size-8 rounded-full text-indigo-400 hover:bg-slate-800 cursor-pointer transition">
+                                    <span class="material-icons !text-xl">chevron_right</span>
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-7 text-center text-xs uppercase text-slate-500">
+                                <span>Du</span><span>Se</span><span>Ch</span><span>Pa</span><span>Ju</span><span>Sh</span><span>Ya</span>
+                            </div>
+                            <div data-dp-days class="grid grid-cols-7 gap-y-1"></div>
+
+                            <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-800">
+                                <span data-dp-hint class="text-xs text-slate-400"></span>
+                                <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
+                                    <button type="button" data-dp-cancel class="py-1.5 px-3 text-sm border border-slate-700 text-slate-200 hover:bg-slate-800 rounded-lg cursor-pointer transition">Bekor qilish</button>
+                                    <button type="button" data-dp-apply class="py-1.5 px-3 text-sm bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-lg cursor-pointer transition">Qo'llash</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if search or date_from or date_to or selected_group or selected_month or show_cancelled %}
+                    <!-- Biror filtr qo'llangan bo'lsagina ko'rinadi: barcha parametrlarsiz sahifaga qaytaradi -->
+                    <a href="/payments/" class="shrink-0 flex items-center gap-1 py-2 px-3 text-sm text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg whitespace-nowrap transition">
+                        <span class="material-icons !text-lg">close</span>
+                        Filtrni tozalash
+                    </a>
+                {% endif %}
+                </div>
+
+                <!-- "Bekor qilinganlar" ko'rinishi boshqa filtrlar yuborilganda ham saqlansin -->
+                {% if show_cancelled %}<input type="hidden" name="status" value="cancelled">{% endif %}
+            </form>
+            <div class="flex flex-col items-end gap-2 shrink-0">
+                <div class="flex items-center gap-2">
+                    <!-- Excel: sahifadagi joriy filtrlar bo'yicha (sahifa raqamisiz) barcha to'lovlar -->
+                    <a href="/payments/export/{% querystring page=None %}" class="flex items-center gap-1 py-2 px-4 border border-emerald-600/60 text-emerald-300 hover:bg-emerald-500/10 active:scale-[0.98] rounded-lg transition">
+                        <span class="material-icons !text-xl">download</span>
+                        Excel
+                    </a>
+                    <a href="/add-payment/" class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                        <span class="material-icons !text-xl">add</span>
+                        Qo'shish
+                    </a>
+                </div>
+                {% if show_cancelled %}
+                    <a href="{% querystring status=None page=None %}" class="flex items-center gap-1 text-sm text-indigo-300 hover:text-indigo-200 transition">
+                        <span class="material-icons !text-lg">arrow_back</span>
+                        Faol to'lovlarga qaytish
+                    </a>
+                {% elif cancelled_count %}
+                    <a href="{% querystring status='cancelled' page=None %}" class="flex items-center gap-1 text-sm text-slate-400 hover:text-white transition">
+                        <span class="material-icons !text-lg">block</span>
+                        Bekor qilinganlar ({{ cancelled_count }})
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if show_cancelled %}
+            <p class="flex items-center gap-2 text-sm text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg py-2 px-4">
+                <span class="material-icons !text-lg">info</span>
+                Bekor qilingan to'lovlar ko'rsatilmoqda. Ular tushum va qarzdorlik hisoblariga kirmaydi.
+            </p>
+        {% endif %}
+
+        {% if messages %}
+            {% for message in messages %}
+                <p class="text-sm font-semibold {% if message.tags == 'error' %}text-red-400{% else %}text-green-400{% endif %}">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-[40px_2fr_1.6fr_0.9fr_1.1fr_1.1fr_90px] gap-x-3 items-center py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
+                <span class="font-semibold">#</span>
+                <span class="font-semibold text-start">F.I.Sh</span>
+                <span class="font-semibold text-start">Guruh</span>
+                <span class="font-semibold text-center">Oy / Yil</span>
+                <span class="font-semibold text-center">Summa (so'm)</span>
+                <span class="font-semibold text-center">Yaratilgan / Kiritgan</span>
+                <span class="font-semibold text-end">Amallar</span>
+            </div>
+
+            {% for payment in page_obj %}
+                <div class="grid grid-cols-[40px_2fr_1.6fr_0.9fr_1.1fr_1.1fr_90px] gap-x-3 items-center py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
+                    <span class="text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</span>
+                    <span>{{ payment.get_student|default:"-" }}</span>
+                    <span>{{ payment.get_group|default:"-" }}</span>
+                    <span class="text-center">{{ payment.get_month_display }} <span class="text-slate-500 text-sm">{{ payment.year }}</span></span>
+                    <span class="text-center {% if payment.is_cancelled %}line-through text-slate-500{% endif %}">{{ payment.amount|intcomma }}</span>
+                    <span class="flex flex-col items-center text-sm text-slate-300 whitespace-nowrap">
+                        {{ payment.created|date:"d.m.Y H:i" }}
+                        {% if payment.created_by %}<span class="text-xs text-slate-500 truncate max-w-full" title="Kiritgan: {{ payment.created_by }}">{{ payment.created_by }}</span>{% endif %}
+                    </span>
+                    <span class="flex items-center gap-1 justify-end">
+                        {% if payment.is_cancelled %}
+                            <span class="flex flex-col items-end text-xs text-amber-300/80" title="Bekor qilgan: {{ payment.cancelled_by|default:'-' }}">
+                                Bekor qilingan
+                                <span class="text-slate-500">{{ payment.cancelled_at|date:"d.m.Y H:i" }}</span>
+                            </span>
+                        {% else %}
+                            <a href="/edit-payment/{{ payment.id }}/" title="Tahrirlash">
+                                <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 cursor-pointer transition">edit</span>
+                            </a>
+                            <a href="/delete-payment/{{ payment.id }}/" title="Bekor qilish">
+                                <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-red-400 hover:bg-slate-800 cursor-pointer transition">block</span>
+                            </a>
+                        {% endif %}
+                    </span>
+                </div>
+            {% empty %}
+                <div class="flex flex-col items-center gap-2 py-12 border-t border-slate-800 text-slate-500">
+                    <span class="material-icons !text-4xl">receipt_long</span>
+                    <p class="text-sm">To'lovlar topilmadi</p>
+                </div>
+            {% endfor %}
+
+            {% include 'components/_pagination.html' with page_obj=page_obj page_range=page_range %}
+
+        </div>
+    </div>
+
+    <style>
+        /* Kalendar elementlari JS orqali chiziladi, shuning uchun uslublar oddiy CSS da yozilgan */
+        .dp-preset { text-align: left; padding: .7rem 1.1rem; font-size: .875rem; color: #cbd5e1; border-left: 3px solid transparent; cursor: pointer; transition: background .15s, color .15s; }
+        .dp-preset:hover { background: #1e293b; color: #fff; }
+        .dp-preset.is-active { background: rgb(99 102 241 / .12); color: #fff; border-left-color: #6366f1; }
+
+        .dp-cell { display: flex; justify-content: center; }
+        .dp-cell.in-range { background: rgb(99 102 241 / .15); }
+        .dp-cell.range-start { background: linear-gradient(to right, transparent 50%, rgb(99 102 241 / .15) 50%); }
+        .dp-cell.range-end { background: linear-gradient(to left, transparent 50%, rgb(99 102 241 / .15) 50%); }
+        .dp-cell.range-start.range-end { background: transparent; }
+
+        .dp-day { width: 2.25rem; height: 2.25rem; border-radius: 9999px; font-size: .875rem; color: #e2e8f0; cursor: pointer; transition: background .15s; }
+        .dp-day:hover { background: #334155; }
+        .dp-day.is-outside { color: #475569; }
+        .dp-day.is-today { box-shadow: inset 0 0 0 1px #818cf8; }
+        .dp-day.is-edge { background: #4f46e5; color: #fff; font-weight: 600; }
+
+        .gs-option { display: block; width: 100%; text-align: left; padding: .6rem 1rem; font-size: .875rem; color: #cbd5e1; border-left: 3px solid transparent; cursor: pointer; transition: background .15s, color .15s; }
+        .gs-option:hover, .gs-option:focus { background: #1e293b; color: #fff; outline: none; }
+        .gs-option.is-active { background: rgb(99 102 241 / .12); color: #fff; border-left-color: #6366f1; }
+    </style>
+
+    <script>
+        // Guruh va oy dropdownlari (.js-select): variant tanlanishi bilan forma yuboriladi
+        document.querySelectorAll(".js-select").forEach(function (root) {
+            const form = document.getElementById("payments-filter");
+            const valueEl = root.querySelector("[data-gs-value]");
+            const toggle = root.querySelector("[data-gs-toggle]");
+            const list = root.querySelector("[data-gs-list]");
+            const arrow = root.querySelector("[data-gs-arrow]");
+            const options = () => [...list.querySelectorAll("[data-gs-option]")];
+
+            function setOpen(open) {
+                list.classList.toggle("hidden", !open);
+                toggle.setAttribute("aria-expanded", open);
+                arrow.style.transform = open ? "rotate(180deg)" : "";
+                if (open) {
+                    const active = list.querySelector(".is-active") || options()[0];
+                    active.scrollIntoView({ block: "nearest" });
+                    active.focus();
+                }
+            }
+
+            toggle.addEventListener("click", () => setOpen(list.classList.contains("hidden")));
+
+            list.addEventListener("click", (e) => {
+                const opt = e.target.closest("[data-gs-option]");
+                if (!opt) return;
+                valueEl.value = opt.dataset.gsOption;
+                form.submit();
+            });
+
+            // Klaviatura: yuqori/past strelkalar bilan yurish, Esc bilan yopish
+            list.addEventListener("keydown", (e) => {
+                const opts = options();
+                const i = opts.indexOf(document.activeElement);
+                if (e.key === "ArrowDown") { e.preventDefault(); opts[Math.min(i + 1, opts.length - 1)].focus(); }
+                if (e.key === "ArrowUp") { e.preventDefault(); opts[Math.max(i - 1, 0)].focus(); }
+                if (e.key === "Escape") { setOpen(false); toggle.focus(); }
+            });
+
+            // Tashqariga (yoki boshqa dropdownga) bosilganda yopiladi
+            document.addEventListener("mousedown", (e) => {
+                if (!root.contains(e.target)) setOpen(false);
+            });
+        });
+    </script>
+
+    <script>
+        (function () {
+            const root = document.getElementById("date-picker");
+            const form = document.getElementById("payments-filter");
+            const $ = (sel) => root.querySelector(sel);
+
+            const fromEl = $("[data-dp-from]");
+            const toEl = $("[data-dp-to]");
+            const input = $("[data-dp-input]");
+            const panel = $("[data-dp-panel]");
+            const daysEl = $("[data-dp-days]");
+            const titleEl = $("[data-dp-title]");
+            const hintEl = $("[data-dp-hint]");
+            const clearBtn = $("[data-dp-clear]");
+
+            const MONTHS = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentyabr", "Oktyabr", "Noyabr", "Dekabr"];
+
+            // ---- Sana yordamchilari (vaqt mintaqasi siljimasligi uchun faqat mahalliy sana ishlatiladi) ----
+            const pad = (n) => String(n).padStart(2, "0");
+            const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+            const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+            const sameDay = (a, b) => a && b && a.getTime() === b.getTime();
+            const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+            const toText = (d) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+
+            function makeDate(y, m, d) {
+                const date = new Date(y, m - 1, d);
+                // 31.02.2026 kabi mavjud bo'lmagan sanalarni rad etish
+                return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d ? date : null;
+            }
+            function parseISO(s) {
+                const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+                return m ? makeDate(+m[1], +m[2], +m[3]) : null;
+            }
+            function parseText(s) {
+                const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s.trim());
+                return m ? makeDate(+m[3], +m[2], +m[1]) : null;
+            }
+            // "01.12.2026 - 24.12.2026" yoki bitta "05.12.2026" ni o'qiydi
+            function parseRange(s) {
+                const parts = s.split(/\s*[-–—]\s*/).filter(Boolean);
+                if (parts.length === 1) { const d = parseText(parts[0]); return d ? [d, d] : null; }
+                if (parts.length === 2) {
+                    const a = parseText(parts[0]), b = parseText(parts[1]);
+                    if (!a || !b) return null;
+                    return a <= b ? [a, b] : [b, a];
+                }
+                return null;
+            }
+
+            const PRESETS = {
+                today:     () => [today(), today()],
+                yesterday: () => [addDays(today(), -1), addDays(today(), -1)],
+                last7:     () => [addDays(today(), -6), today()],
+                last30:    () => [addDays(today(), -29), today()],
+                thisMonth: () => { const t = today(); return [new Date(t.getFullYear(), t.getMonth(), 1), t]; },
+                lastMonth: () => { const t = today(); return [new Date(t.getFullYear(), t.getMonth() - 1, 1), new Date(t.getFullYear(), t.getMonth(), 0)]; },
+            };
+
+            // ---- Holat ----
+            let start = parseISO(fromEl.value);
+            let end = parseISO(toEl.value) || start;
+            if (start && end && end < start) [start, end] = [end, start];
+            let hover = null;
+            let view = new Date((start || today()).getFullYear(), (start || today()).getMonth(), 1);
+
+            function rangeText(a, b) {
+                if (!a) return "";
+                return !b || sameDay(a, b) ? toText(a) : `${toText(a)} - ${toText(b)}`;
+            }
+
+            function render() {
+                titleEl.textContent = `${MONTHS[view.getMonth()]}, ${view.getFullYear()}`;
+
+                // Tanlov tugallanmagan bo'lsa, sichqoncha turgan kungacha bo'lgan oraliq oldindan ko'rsatiladi
+                let a = start, b = end;
+                if (start && !end && hover) { a = hover < start ? hover : start; b = hover < start ? start : hover; }
+
+                const firstDay = new Date(view.getFullYear(), view.getMonth(), 1);
+                const offset = (firstDay.getDay() + 6) % 7;          // dushanbadan boshlanadigan hafta
+                const gridStart = addDays(firstDay, -offset);
+                const t = today();
+
+                let html = "";
+                for (let i = 0; i < 42; i++) {
+                    const d = addDays(gridStart, i);
+                    const cell = ["dp-cell"];
+                    const day = ["dp-day"];
+
+                    if (a && b && d > a && d < b) cell.push("in-range");
+                    if (a && b && !sameDay(a, b)) {
+                        if (sameDay(d, a)) cell.push("range-start");
+                        if (sameDay(d, b)) cell.push("range-end");
+                    }
+                    if (sameDay(d, a) || sameDay(d, b)) day.push("is-edge");
+                    if (d.getMonth() !== view.getMonth()) day.push("is-outside");
+                    if (sameDay(d, t)) day.push("is-today");
+
+                    html += `<div class="${cell.join(" ")}"><button type="button" class="${day.join(" ")}" data-date="${toISO(d)}">${d.getDate()}</button></div>`;
+                }
+                daysEl.innerHTML = html;
+
+                hintEl.textContent = start && !end ? "Tugash sanasini tanlang" : "Sana yoki oraliqni tanlang";
+
+                // Joriy tanlov qaysi tayyor davrga mos kelsa, o'sha belgilanadi
+                root.querySelectorAll("[data-dp-preset]").forEach((btn) => {
+                    const [pa, pb] = PRESETS[btn.dataset.dpPreset]();
+                    btn.classList.toggle("is-active", sameDay(start, pa) && sameDay(end, pb));
+                });
+
+                clearBtn.classList.toggle("hidden", !fromEl.value);
+            }
+
+            function open() {
+                panel.classList.remove("hidden");
+                render();
+            }
+            function close() {
+                panel.classList.add("hidden");
+                // Saqlanmagan tanlov bekor qilinadi va forma qiymatlariga qaytiladi
+                start = parseISO(fromEl.value);
+                end = parseISO(toEl.value) || start;
+                hover = null;
+                input.value = rangeText(start, end);
+            }
+            function submit(a, b) {
+                fromEl.value = a ? toISO(a) : "";
+                toEl.value = b ? toISO(b) : "";
+                form.submit();
+            }
+
+            // ---- Hodisalar ----
+            input.value = rangeText(start, end);
+
+            input.addEventListener("focus", open);
+            $("[data-dp-toggle]").addEventListener("click", () => {
+                panel.classList.contains("hidden") ? (input.focus(), open()) : close();
+            });
+
+            // Qo'lda yozilgan sana to'g'ri bo'lsa, kalendar darhol shu sanaga o'tadi
+            input.addEventListener("input", () => {
+                const r = parseRange(input.value);
+                if (!r) return;
+                [start, end] = r;
+                view = new Date(start.getFullYear(), start.getMonth(), 1);
+                render();
+            });
+            input.addEventListener("keydown", (e) => {
+                if (e.key === "Escape") { close(); input.blur(); }
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                if (!input.value.trim()) return submit(null, null);
+                const r = parseRange(input.value);
+                if (r) return submit(r[0], r[1]);
+                input.classList.add("text-red-400");
+                setTimeout(() => input.classList.remove("text-red-400"), 1200);
+            });
+
+            $("[data-dp-prev]").addEventListener("click", () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); render(); });
+            $("[data-dp-next]").addEventListener("click", () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); render(); });
+
+            // Birinchi bosish — boshlanish sanasi, ikkinchisi — tugash sanasi.
+            // Bitta kunni tanlash uchun o'sha kunni ikki marta bosing yoki bir marta bosib "Qo'llash" ni bosing.
+            daysEl.addEventListener("click", (e) => {
+                const btn = e.target.closest("[data-date]");
+                if (!btn) return;
+                const d = parseISO(btn.dataset.date);
+                if (!start || end) { start = d; end = null; }
+                else if (d < start) { end = start; start = d; }
+                else { end = d; }
+                hover = null;
+                input.value = rangeText(start, end);
+                render();
+            });
+            daysEl.addEventListener("mouseover", (e) => {
+                const btn = e.target.closest("[data-date]");
+                if (!btn || !start || end) return;
+                const d = parseISO(btn.dataset.date);
+                if (sameDay(d, hover)) return;   // o'sha kunning o'zida qayta chizilmaydi
+                hover = d;
+                render();
+            });
+
+            root.querySelectorAll("[data-dp-preset]").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    const [a, b] = PRESETS[btn.dataset.dpPreset]();
+                    submit(a, b);
+                });
+            });
+
+            $("[data-dp-apply]").addEventListener("click", () => submit(start, end || start));
+            $("[data-dp-cancel]").addEventListener("click", close);
+            clearBtn.addEventListener("click", () => submit(null, null));
+
+            // Panel tashqarisiga bosilganda yopiladi
+            document.addEventListener("mousedown", (e) => {
+                if (!panel.classList.contains("hidden") && !root.contains(e.target)) close();
+            });
+
+            render();
+        })();
+    </script>
+{% endblock content %}

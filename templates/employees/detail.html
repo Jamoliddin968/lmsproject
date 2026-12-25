@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}
+    Xodim ma'lumotlari
+{% endblock title %}
+
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="w-full flex items-center justify-between gap-4">
+            <a href="/employees/" class="flex items-center gap-1 py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white active:scale-[0.98] rounded-lg transition">
+                <span class="material-icons !text-xl">arrow_back</span>
+                Orqaga
+            </a>
+            <div class="flex items-center gap-2">
+                <a href="/edit-employee/{{ employee.id }}/" class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                    <span class="material-icons !text-xl">edit</span>
+                    Tahrirlash
+                </a>
+                <a href="/delete-employee/{{ employee.id }}/" class="flex items-center gap-1 py-2 px-4 bg-red-600 hover:bg-red-500 active:scale-[0.98] text-white font-medium rounded-lg transition">
+                    <span class="material-icons !text-xl">delete</span>
+                    O'chirish
+                </a>
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-6 w-full">
+            <div class="flex items-center gap-6 bg-slate-900 border border-slate-800 rounded-xl p-5">
+                {% if employee.profile_image %}
+                    <img src="{{ employee.profile_image.url }}" alt="{{ employee.full_name }}" class="w-28 h-28 shrink-0 rounded-full object-cover border-2 border-slate-700">
+                {% else %}
+                    <span class="w-28 h-28 shrink-0 rounded-full bg-slate-800 text-slate-400 flex items-center justify-center">
+                        <span class="material-icons !text-6xl">person</span>
+                    </span>
+                {% endif %}
+
+                <div class="grid grid-cols-3 gap-4 flex-1">
+                    <div class="flex items-center gap-3">
+                        <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">badge</span>
+                        <div class="flex flex-col min-w-0">
+                            <span class="text-xs uppercase tracking-wider text-slate-400">F.I.Sh</span>
+                            <span class="text-white font-medium truncate">{{ employee.full_name }}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">call</span>
+                        <div class="flex flex-col">
+                            <span class="text-xs uppercase tracking-wider text-slate-400">Telefon raqam</span>
+                            <span class="text-white font-medium">{{ employee.phone_number }}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">mail</span>
+                        <div class="flex flex-col min-w-0">
+                            <span class="text-xs uppercase tracking-wider text-slate-400">Email</span>
+                            <span class="text-white font-medium truncate">{{ employee.email|default:"-" }}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">work</span>
+                        <div class="flex flex-col">
+                            <span class="text-xs uppercase tracking-wider text-slate-400">Lavozim</span>
+                            <span class="text-white font-medium">{{ employee.get_role_display }}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">toggle_on</span>
+                        <div class="flex flex-col">
+                            <span class="text-xs uppercase tracking-wider text-slate-400">Holati</span>
+                            {% if employee.is_active %}
+                                <span class="text-green-400 font-medium">Faol</span>
+                            {% else %}
+                                <span class="text-red-400 font-medium">Faol emas</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">calendar_today</span>
+                        <div class="flex flex-col">
+                            <span class="text-xs uppercase tracking-wider text-slate-400">Yaratilgan sanasi</span>
+                            <span class="text-white font-medium">{{ employee.created|date:"d.m.Y H:i" }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h2 class="text-lg font-semibold text-white">Biriktirilgan guruhlar</h2>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+                <div class="grid grid-cols-12 items-center py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
+                    <span class="col-span-1 font-semibold">#</span>
+                    <span class="col-span-4 font-semibold">Guruh nomi</span>
+                    <span class="col-span-3 font-semibold text-center">Fan</span>
+                    <span class="col-span-2 font-semibold text-center">O'quvchilar</span>
+                    <span class="col-span-2 font-semibold text-end">Narxi</span>
+                </div>
+
+                {% for group in groups %}
+                    <div class="grid grid-cols-12 items-center py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
+                        <span class="col-span-1 text-slate-400">{{ forloop.counter }}</span>
+                        <a href="/groups/{{ group.id }}/" class="col-span-4 hover:text-indigo-400 transition">{{ group.name }}</a>
+                        <span class="col-span-3 text-center">{{ group.subject.name }}</span>
+                        <span class="col-span-2 text-center">{{ group.students_count }}</span>
+                        <span class="col-span-2 text-end">{{ group.price|intcomma }} so'm</span>
+                    </div>
+                {% empty %}
+                    <div class="py-6 px-5 border-t border-slate-800 text-center text-slate-400">
+                        Bu xodimga hali guruh biriktirilmagan
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+{% endblock content %}
