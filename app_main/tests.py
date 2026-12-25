@@ -289,6 +289,31 @@ class ChangeLogTests(BaseCase):
         self.assertIn("Ali", payment.get_student)
 
 
+class DashboardTests(BaseCase):
+    def test_month_result_counts_cash_of_this_month(self):
+        self.enroll(self.prev)
+        self.pay(self.prev, 100)        # eski oy uchun, lekin pul bu oy keldi
+        self.pay(self.this, 300)
+        self.pay(self.this, 50, is_cancelled=True)
+        Expense.objects.create(category="rent", amount=450)
+        SalaryRate.objects.create(teacher=self.teacher, kind="percent", value=50, start=self.this)
+        context = self.client.get("/").context
+        self.assertEqual([context[key] for key in ("received_total", "month_expense", "month_balance", "salary_rest")], [400, 450, -50, 150])
+        self.assertEqual(context["expense_categories"], [{"name": "Ijara", "total": 450}])
+        self.assertEqual((context["months"][-1]["total"], context["months"][-1]["expense"]), (300, 450))
+
+    def test_deleted_group_revenue_is_shown_and_empty_subject_hidden(self):
+        Subject.objects.create(name="Bo'sh fan")
+        self.pay(self.this, 300)
+        self.assertEqual([s["name"] for s in self.client.get("/").context["subjects"]], ["Fan"])
+        self.group.delete()
+        subjects = self.client.get("/").context["subjects"]
+        self.assertEqual([(s["name"], s["total"]) for s in subjects], [("O'chirilgan guruhlar", 300)])
+
+    def test_empty_database(self):
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+
 class PageTests(BaseCase):
     def test_subjects_show_group_count(self):
         Group.objects.create(name="G2", subject=self.subject, teacher=self.teacher2)

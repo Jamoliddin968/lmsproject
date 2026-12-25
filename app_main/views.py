@@ -36,14 +36,28 @@ def dashboard(request):
     year = datetime.now().year
     month = datetime.now().month
 
-    # 1. Oylar bo'yicha tushum (yanvardan joriy oygacha)
+    # 0. Joriy oy yakuni: shu oyda kassaga tushgan va chiqqan pul (qaysi oy uchun to'langanidan qat'i nazar)
+    start, end = month_datetime_range(year, month)
+    received_total = int(Payment.objects.filter(created__gte=start, created__lt=end).aggregate(total=Sum("amount"))["total"] or 0)
+    category_labels = dict(Expense.Categories.choices)
+    expense_categories = [
+        {"name": category_labels.get(row["category"], row["category"]), "total": int(row["total"])}
+        for row in Expense.objects.filter(created__gte=start, created__lt=end)
+        .order_by().values("category").annotate(total=Sum("amount")).order_by("-total")
+    ]
+    month_expense = sum(row["total"] for row in expense_categories)
+    salary_rows = get_salary_rows(year, month)
+
+    # 1. Oylar bo'yicha tushum (shu oy uchun to'lovlar) va xarajat (shu oyda kiritilgan), yanvardan joriy oygacha
     months = []
     for number, name in MonthChoices.choices[:month]:
         total = int(Payment.objects.filter(year=year, month=number).aggregate(total=Sum("amount"))["total"] or 0)
-        months.append({"name": name, "total": total})
+        month_from, month_to = month_datetime_range(year, number)
+        expense = int(Expense.objects.filter(created__gte=month_from, created__lt=month_to).aggregate(total=Sum("amount"))["total"] or 0)
+        months.append({"name": name, "total": total, "expense": expense, "peak": max(total, expense)})
 
-    # Y o'qining eng yuqori qiymati: eng katta oylik tushumdan keyingi 20 mln ga karrali son (92 mln -> 100 mln)
-    axis_max = (max(m["total"] for m in months) // 20_000_000 + 1) * 20_000_000
+    # Y o'qining eng yuqori qiymati: eng katta oylik tushum yoki xarajatdan keyingi 20 mln ga karrali son (92 mln -> 100 mln)
+    axis_max = (max(m["peak"] for m in months) // 20_000_000 + 1) * 20_000_000
     axis = [axis_max // 1_000_000 * i // 4 for i in (4, 3, 2, 1, 0)]  # masalan: 100, 75, 50, 25, 0 (mln)
 
     # 2. Joriy oy: kutilgan va to'langan summa
@@ -75,8 +89,13 @@ def dashboard(request):
     subjects = []
     for subject in Subject.objects.all():
         total = int(Payment.objects.filter(year=year, group__subject=subject).aggregate(total=Sum("amount"))["total"] or 0)
-        subjects.append({"name": subject.name, "total": total, "mln": round(total / 1_000_000, 1)})
+        if total:
+            subjects.append({"name": subject.name, "total": total, "mln": round(total / 1_000_000, 1)})
     subjects.sort(key=lambda subject: subject["total"], reverse=True)
+    # O'chirilgan guruhlarning fani noma'lum, lekin yig'indi yillik jamiga teng chiqishi uchun ko'rsatiladi
+    deleted_total = int(Payment.objects.filter(year=year, group__isnull=True).aggregate(total=Sum("amount"))["total"] or 0)
+    if deleted_total:
+        subjects.append({"name": "O'chirilgan guruhlar", "total": deleted_total, "mln": round(deleted_total / 1_000_000, 1), "is_deleted": True})
 
     context = {
         "year": year,
@@ -102,7 +121,14 @@ def dashboard(request):
         "groups_count": Group.objects.count(),
         "consecutive_absentees": consecutive_absentees,
         "subjects": subjects,
-        "subjects_max": subjects[0]["total"] if subjects else 0,
+        "subjects_max": max((subject["total"] for subject in subjects), default=0),
+        "received_total": received_total,
+        "month_expense": month_expense,
+        "month_balance": received_total - month_expense,
+        "salary_rest": int(sum(row["rest"] for row in salary_rows if row["rest"] > 0)),
+        "salary_without_rate": sum(1 for row in salary_rows if row["rate"] is None),
+        "expense_categories": expense_categories,
+        "expense_max": expense_categories[0]["total"] if expense_categories else 0,
     }
     return render(request, "dashboard.html", context=context)
 
