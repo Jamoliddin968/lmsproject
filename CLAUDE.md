@@ -76,7 +76,7 @@ Anything calculated for a given month must use history, not current values:
 
 ### Attendance
 
-One `Lesson` per group per day (unique constraint), with one `Attendance` per student. Saving the same day again updates it; future dates are rejected. Deleting a group or student cascades to its attendance.
+One `Lesson` per group per day (unique constraint), with one `Attendance` per student. Saving the same day again updates it; future dates are rejected. Deleting a group or student cascades to its attendance. The dashboard's "3 in a row" list is recalculated on every load by `get_consecutive_absentees()`; an `AbsenceContact` marks a student as contacted only until they miss a later lesson (`last_absence`).
 
 ### Conventions
 

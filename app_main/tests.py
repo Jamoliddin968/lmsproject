@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.utils import timezone
 from openpyxl import load_workbook
 
-from app_main.models import ChangeLog, Enrollment, Expense, Group, GroupTerm, Payment, SalaryRate, Student, Subject
+from app_main.models import Attendance, ChangeLog, Enrollment, Expense, Group, GroupTerm, Lesson, Payment, SalaryRate, Student, Subject
 from app_main.utils import get_group_price, get_membership_debts, get_old_debts, get_salary_rows, get_student_billing
 from app_users.enums import UserRoles
 from app_users.models import User
@@ -362,6 +362,45 @@ class PaidAtTests(BaseCase):
         self.assertEqual(self.client.get("/add-payment/").context["form"]["paid_at"].value(), self.today)
         for value in (self.today + timedelta(days=1), ""):
             self.assertIn("paid_at", self.client.post("/add-payment/", self.data(paid_at=value)).context["form"].errors)
+
+
+class AbsenceContactTests(BaseCase):
+    def lesson(self, days_ago, present=False):
+        lesson = Lesson.objects.create(group=self.group, date=self.today - timedelta(days=days_ago))
+        Attendance.objects.create(lesson=lesson, student=self.student, is_present=present)
+
+    def test_contact_lasts_until_next_absence(self):
+        self.enroll(self.prev)
+        url = f"/groups/{self.group.id}/absence-contact/{self.student.id}/"
+        self.assertRedirects(self.client.get(url), "/")     # hali ro'yxatda emas
+        for days in (5, 4, 3):
+            self.lesson(days)
+        self.assertEqual(self.client.get("/").context["uncontacted_count"], 1)
+
+        self.assertRedirects(self.client.post(url, {"note": "kasal ekan"}), "/")
+        response = self.client.get("/")
+        self.assertEqual(response.context["uncontacted_count"], 0)
+        self.assertContains(response, "kasal ekan")
+
+        self.lesson(2)      # yana kelmadi: qaytadan bog'lanish kerak
+        self.assertEqual(self.client.get("/").context["uncontacted_count"], 1)
+        self.lesson(1, present=True)
+        self.assertEqual(self.client.get("/").context["consecutive_absentees"], [])
+
+    def test_contacted_go_last_and_teacher_has_no_access(self):
+        self.enroll(self.prev)
+        other = Student.objects.create(first_name="Vali", last_name="Yusupov")
+        other.groups.add(self.group)
+        for days in (3, 2, 1):
+            self.lesson(days)
+            Attendance.objects.create(lesson=Lesson.objects.get(date=self.today - timedelta(days=days)), student=other, is_present=False)
+        url = f"/groups/{self.group.id}/absence-contact/{self.student.id}/"
+        self.client.post(url, {"note": ""})
+        self.assertEqual([i["student"] for i in self.client.get("/").context["consecutive_absentees"]], [other, self.student])
+
+        self.client.force_login(self.teacher)
+        self.client.post(url, {"note": "x"})
+        self.assertEqual(self.student.absence_contacts.count(), 1)
 
 
 class PageTests(BaseCase):

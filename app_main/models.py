@@ -173,6 +173,27 @@ class Attendance(models.Model):
         ]
 
 
+class AbsenceContact(models.Model):
+    """Ketma-ket kelmagan talaba bilan bog'lanilgani. Talaba yana dars qoldirsa, yozuv eskiradi (last_absence bo'yicha)."""
+
+    id           = models.UUIDField(primary_key=True, unique=True, default=uuid4, editable=False)
+    created      = models.DateTimeField(auto_now_add=True)
+
+    student      = models.ForeignKey(to=Student, on_delete=models.CASCADE, related_name="absence_contacts")
+    group        = models.ForeignKey(to=Group, on_delete=models.CASCADE, related_name="absence_contacts")
+    last_absence = models.DateField()       # bog'lanilgan paytdagi oxirgi qoldirilgan dars
+    note         = models.CharField(max_length=200, blank=True)
+    created_by   = models.CharField(max_length=100, null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.student} — {self.group.name}"
+
+    class Meta:
+        ordering = ["-created"]
+        verbose_name = "Kelmagan talaba bilan aloqa"
+        verbose_name_plural = "Kelmagan talabalar bilan aloqa"
+
+
 class Expense(models.Model):
     class Categories(models.TextChoices):
         RENT = "rent", "Ijara"

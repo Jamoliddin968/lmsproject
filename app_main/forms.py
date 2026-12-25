@@ -9,7 +9,7 @@ from django.forms import ModelForm
 from django.utils import timezone
 
 from app_main.enums import MonthChoices
-from app_main.models import Enrollment, Group, Payment, Subject, Expense, SalaryRate, Student, User
+from app_main.models import AbsenceContact, Enrollment, Group, Payment, Subject, Expense, SalaryRate, Student, User
 from app_main.permissions import is_superadmin
 from app_main.utils import get_group_price
 from app_users.enums import UserRoles
@@ -59,6 +59,14 @@ class GroupForm(BaseForm):
             start = (start + timedelta(days=32)).replace(day=1)
         self.instance._term_start = start
         return super().save(commit)
+
+
+class AbsenceContactForm(BaseForm):
+    class Meta:
+        model = AbsenceContact
+        fields = ["note"]
+        labels = {"note": "Izoh"}
+        widgets = {"note": forms.TextInput(attrs={"placeholder": "Masalan: kasal ekan, dushanba keladi"})}
 
 
 def format_sum(value):

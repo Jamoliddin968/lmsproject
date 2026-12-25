@@ -13,7 +13,7 @@ from app_main.enums import MonthChoices
 from app_main.models import Subject, Group, Payment, Expense, Student, Lesson, Attendance, Enrollment, ChangeLog, SalaryRate
 from app_main.forms import (
     GroupForm, PaymentForm, StudentForm, SubjectForm, ExpenseForm, EmployeeForm,
-    EnrollmentForm, SalaryRateForm, SalaryPaymentForm,
+    EnrollmentForm, SalaryRateForm, SalaryPaymentForm, AbsenceContactForm,
 )
 from app_main.utils import (
     paginate_queryset, get_membership_debts, get_student_debts, get_next_url,
@@ -145,6 +145,7 @@ def dashboard(request):
         "today_lessons": today_lessons,
         "groups_count": Group.objects.count(),
         "consecutive_absentees": consecutive_absentees,
+        "uncontacted_count": sum(not item["is_contacted"] for item in consecutive_absentees),
         "subjects": subjects,
         "subjects_max": max((subject["total"] for subject in subjects), default=0),
         "received_total": int(cash["received"]),
@@ -1518,3 +1519,39 @@ def history_page(request):
         "selected_action": action,
     }
     return render(request, "history/list.html", context=context)
+
+
+# ---------------------------------------------------------------------------
+# Ketma-ket kelmaganlar bilan aloqa
+# ---------------------------------------------------------------------------
+
+@admin_required
+def add_absence_contact(request, group_id, student_id):
+    """Ketma-ket kelmagan talaba bilan bog'lanilganini izohi bilan belgilash"""
+    group = get_object_or_404(Group, id=group_id)
+    student = get_object_or_404(Student, id=student_id)
+    item = next((item for item in get_consecutive_absentees([group]) if item["student"].id == student.id), None)
+    if item is None:
+        return redirect("/")    # talaba endi ro'yxatda yo'q
+
+    form = AbsenceContactForm()
+
+    if request.method == "POST":
+        form = AbsenceContactForm(request.POST)
+
+        if form.is_valid():
+            contact = form.save(commit=False)
+            contact.student = student
+            contact.group = group
+            contact.last_absence = item["dates"][-1]
+            contact.created_by = request.user.full_name.strip()
+            contact.save()
+            return redirect("/")
+
+    context = {
+        "title": f"{student.full_name.strip()} bilan bog'landim",
+        "back_url": "/",
+        "submit_text": "Saqlash",
+        "form": form,
+    }
+    return render(request, "create.html", context=context)

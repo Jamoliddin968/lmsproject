@@ -284,9 +284,12 @@ def get_month_attendance(year, month, group=None):
 def get_consecutive_absentees(groups, count=3):
     """
     Guruhining oxirgi `count` ta darsiga ketma-ket kelmagan talabalar (o'qishni tashlab ketish xavfi).
-    Qaytaradi: [{"student", "group", "dates"}], faqat hozir ham shu guruhda o'qiyotganlar.
+    Qaytaradi: [{"student", "group", "dates", "contact", "is_contacted"}], faqat hozir ham shu guruhda o'qiyotganlar.
+
+    contact      — oxirgi AbsenceContact yoki None
+    is_contacted — bog'lanilganidan keyin yangi dars qoldirilmagan. Bundaylar ro'yxat oxirida turadi.
     """
-    from app_main.models import Attendance, Lesson
+    from app_main.models import AbsenceContact, Attendance, Lesson
 
     result = []
     for group in groups:
@@ -304,7 +307,14 @@ def get_consecutive_absentees(groups, count=3):
             if item["count"] == count and student_id in members:
                 result.append({"student": item["student"], "group": group, "dates": [lesson.date for lesson in reversed(lessons)]})
 
-    result.sort(key=lambda r: (r["group"].name, r["student"].last_name))
+    contacts = {}
+    for contact in AbsenceContact.objects.filter(student__in=[r["student"].id for r in result]).order_by("created"):
+        contacts[(contact.student_id, contact.group_id)] = contact
+    for r in result:
+        r["contact"] = contacts.get((r["student"].id, r["group"].id))
+        r["is_contacted"] = r["contact"] is not None and r["contact"].last_absence >= r["dates"][-1]
+
+    result.sort(key=lambda r: (r["is_contacted"], r["group"].name, r["student"].last_name))
     return result
 
 

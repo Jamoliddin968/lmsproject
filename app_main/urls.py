@@ -18,6 +18,7 @@ urlpatterns = [
     path('groups/<uuid:group_id>/attendance/', views.group_attendance),
     path('groups/<uuid:group_id>/journal/', views.group_journal),
     path('groups/<uuid:group_id>/remove-student/<uuid:student_id>/', views.remove_student_from_group),
+    path('groups/<uuid:group_id>/absence-contact/<uuid:student_id>/', views.add_absence_contact),
     path('add-group/', views.add_group),
     path('edit-group/<uuid:group_id>/', views.edit_group),
     path('delete-group/<uuid:group_id>/', views.delete_group),

@@ -21,7 +21,7 @@
             {% endif %}
 
             <button class="self-end py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition cursor-pointer" type="submit">
-                Yaratish
+                {% firstof submit_text 'Yaratish' %}
             </button>
         </form>
     </div>
