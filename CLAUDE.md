@@ -26,8 +26,6 @@ Tests are in `app_main/tests.py` and `app_users/tests.py`; no linter is configur
 
 `db.sqlite3` is the working database and is not tracked by git (nor are its backups or `media/`), so changes to it cannot be reverted; before data-changing migrations it has been copied to `db.sqlite3.backup-<date>`.
 
-**Root scripts are not part of the Django app.** Do not run or import `sms.py`: it sends a real, paid SMS through Eskiz as soon as it is loaded. Do not run or import `main.py` / `main2.py`: they submit registrations to an external website as soon as they are loaded.
-
 ## Configuration
 
 Settings are read from `.env` with `environs`; `SECRET_KEY`, `DEBUG` and `ALLOWED_HOSTS` are required. `DEBUG` also selects the database: SQLite when true, MySQL (`DB_*` variables) when false. Django 6.1 needs MySQL 8.4 or later.

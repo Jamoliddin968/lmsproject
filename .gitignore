@@ -12,3 +12,8 @@ media/
 .venv/
 __pycache__/
 *.pyc
+
+# Shaxsiy skriptlar
+main.py
+main2.py
+sms.py
