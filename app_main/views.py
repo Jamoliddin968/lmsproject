@@ -109,18 +109,13 @@ def dashboard(request):
 
 @admin_required
 def subjects_page(request):
-    search = request.GET.get('search', '').strip()
-    subjects = (
-        Subject.objects.filter(name__icontains=search)
-        .annotate(students_count=Count("group__student", distinct=True))    # ikki guruhda o'qigan talaba bir marta sanaladi
-        .prefetch_related("group_set__teacher")
-        .order_by("name")
-    )
+    search = request.GET.get('search', '')
+    subjects = Subject.objects.filter(name__icontains=search)
 
     page_obj, paginator = paginate_queryset(
         queryset=subjects,
         page_number=request.GET.get("page"),
-        per_page=12,
+        per_page=10,
     )
 
     context = {
