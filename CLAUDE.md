@@ -54,6 +54,8 @@ Superadmin, admin and teacher. Every view needs either `@admin_required` or `@lo
 - Several partial payments per month are allowed. `PaymentForm.clean()` checks that the student belongs to the group and that the monthly total does not exceed `group.price`.
 - Debt is computed per (student, group) membership by `get_membership_debts()`; overpayment in one membership never offsets another. Reuse it rather than recalculating. Months never carry over into each other: unpaid earlier months come from `get_old_debts()` and are shown separately as "Eski qarz".
 
+- Net profit is cash-based: everything received in the month minus everything spent in it, by `created`. Always take it from `get_month_cash()` (dashboard and Excel report), not from the period-based totals.
+
 ### Monthly history
 
 Anything calculated for a given month must use history, not current values:

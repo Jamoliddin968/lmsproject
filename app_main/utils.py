@@ -46,6 +46,23 @@ def month_datetime_range(year, month):
     return timezone.make_aware(start), timezone.make_aware(end)
 
 
+def get_month_cash(year, month):
+    """
+    Oyning pul natijasi: {"received", "expense", "profit"}. Analitika va Excel hisobot uchun yagona hisob.
+
+    received — shu oyda kelgan hamma to'lov (qaysi oy uchun to'langanidan qat'i nazar, bekor qilinganlarsiz),
+    expense  — shu oyda chiqqan pul (berilgan maoshlar bilan), profit — ularning farqi.
+    """
+    from app_main.models import Expense, Payment
+
+    start, end = month_datetime_range(year, month)
+    received, expense = (
+        model.objects.filter(created__gte=start, created__lt=end).aggregate(total=Sum("amount"))["total"] or Decimal(0)
+        for model in (Payment, Expense)
+    )
+    return {"received": received, "expense": expense, "profit": received - expense}
+
+
 def term_at(terms, start):
     """
     `start` bo'yicha tartiblangan shartlardan berilgan oyda amal qilganini tanlaydi.

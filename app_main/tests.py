@@ -298,7 +298,11 @@ class DashboardTests(BaseCase):
         Expense.objects.create(category="rent", amount=450)
         SalaryRate.objects.create(teacher=self.teacher, kind="percent", value=50, start=self.this)
         context = self.client.get("/").context
-        self.assertEqual([context[key] for key in ("received_total", "month_expense", "month_balance", "salary_rest")], [400, 450, -50, 150])
+        self.assertEqual([context[key] for key in ("received_total", "month_expense", "profit", "salary_rest")], [400, 450, -50, 150])
+        # Excel hisobotdagi sof foyda ham xuddi shu son bo'lishi kerak
+        sheet = load_workbook(BytesIO(self.client.get("/reports/monthly/export/").content))["Umumiy"]
+        profit = [row[1] for row in sheet.iter_rows(values_only=True) if str(row[0]).startswith("Sof foyda")]
+        self.assertEqual(profit, [-50])
         self.assertEqual(context["expense_categories"], [{"name": "Ijara", "total": 450}])
         self.assertEqual((context["months"][-1]["total"], context["months"][-1]["expense"]), (300, 450))
 

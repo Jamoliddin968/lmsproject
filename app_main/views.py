@@ -18,7 +18,7 @@ from app_main.forms import (
 from app_main.utils import (
     paginate_queryset, get_membership_debts, get_student_debts, get_next_url,
     get_month_attendance, get_consecutive_absentees, get_membership_prices, get_group_price,
-    get_student_billing, get_old_debts, get_salary_rows, month_start, month_end, month_datetime_range,
+    get_student_billing, get_old_debts, get_salary_rows, get_month_cash, month_start, month_end, month_datetime_range,
 )
 from app_main.permissions import admin_required, is_admin, is_superadmin, visible_groups, LOGIN_URL, TEACHER_HOME
 from app_main import excel
@@ -38,14 +38,13 @@ def dashboard(request):
 
     # 0. Joriy oy yakuni: shu oyda kassaga tushgan va chiqqan pul (qaysi oy uchun to'langanidan qat'i nazar)
     start, end = month_datetime_range(year, month)
-    received_total = int(Payment.objects.filter(created__gte=start, created__lt=end).aggregate(total=Sum("amount"))["total"] or 0)
+    cash = get_month_cash(year, month)
     category_labels = dict(Expense.Categories.choices)
     expense_categories = [
         {"name": category_labels.get(row["category"], row["category"]), "total": int(row["total"])}
         for row in Expense.objects.filter(created__gte=start, created__lt=end)
         .order_by().values("category").annotate(total=Sum("amount")).order_by("-total")
     ]
-    month_expense = sum(row["total"] for row in expense_categories)
     salary_rows = get_salary_rows(year, month)
 
     # 1. Oylar bo'yicha tushum (shu oy uchun to'lovlar) va xarajat (shu oyda kiritilgan), yanvardan joriy oygacha
@@ -122,9 +121,9 @@ def dashboard(request):
         "consecutive_absentees": consecutive_absentees,
         "subjects": subjects,
         "subjects_max": max((subject["total"] for subject in subjects), default=0),
-        "received_total": received_total,
-        "month_expense": month_expense,
-        "month_balance": received_total - month_expense,
+        "received_total": int(cash["received"]),
+        "month_expense": int(cash["expense"]),
+        "profit": int(cash["profit"]),
         "salary_rest": int(sum(row["rest"] for row in salary_rows if row["rest"] > 0)),
         "salary_without_rate": sum(1 for row in salary_rows if row["rate"] is None),
         "expense_categories": expense_categories,
@@ -1211,12 +1210,11 @@ def export_monthly_report(request):
     year, month, month_label = get_report_period(request)
     membership_rows = get_membership_rows(year, month)
     payments = Payment.objects.filter(year=year, month=month).select_related("student", "group")
-    expenses = Expense.objects.filter(created__year=year, created__month=int(month))
+    cash = get_month_cash(year, month)
 
     paid_total = payments.aggregate(total=Sum("amount"))["total"] or 0
     expected_total = sum(r["price"] for r in membership_rows)
     debt_total = sum(r["debt"] for r in membership_rows)
-    expense_total = expenses.aggregate(total=Sum("amount"))["total"] or 0
     debtors = {r["student"].id for r in membership_rows if r["debt"] > 0}
 
     wb, ws = excel.new_workbook()
@@ -1231,8 +1229,9 @@ def export_monthly_report(request):
             ("Kutilgan tushum (guruh narxlari bo'yicha)", expected_total),
             (f"{month_label} uchun to'langan", paid_total),
             ("Qarzdorlik", debt_total),
-            ("Xarajatlar (shu oyda kiritilgan)", expense_total),
-            ("Sof foyda (to'langan − xarajat)", paid_total - expense_total),
+            (f"{month_label}da tushgan pul (boshqa oylar uchun to'lovlar ham)", cash["received"]),
+            (f"{month_label}da chiqqan xarajat (maosh bilan)", cash["expense"]),
+            ("Sof foyda (tushgan pul − xarajat)", cash["profit"]),
         ],
         money_columns=(1,),
     )
