@@ -50,16 +50,17 @@ def get_month_cash(year, month):
     """
     Oyning pul natijasi: {"received", "expense", "profit"}. Analitika va Excel hisobot uchun yagona hisob.
 
-    received — shu oyda kelgan hamma to'lov (qaysi oy uchun to'langanidan qat'i nazar, bekor qilinganlarsiz),
+    received — shu oyda kelgan hamma to'lov (paid_at bo'yicha, qaysi oy uchun to'langanidan qat'i nazar, bekor qilinganlarsiz),
     expense  — shu oyda chiqqan pul (berilgan maoshlar bilan), profit — ularning farqi.
     """
     from app_main.models import Expense, Payment
 
     start, end = month_datetime_range(year, month)
-    received, expense = (
-        model.objects.filter(created__gte=start, created__lt=end).aggregate(total=Sum("amount"))["total"] or Decimal(0)
-        for model in (Payment, Expense)
+    received = (
+        Payment.objects.filter(paid_at__gte=month_start(year, month), paid_at__lte=month_end(year, month))
+        .aggregate(total=Sum("amount"))["total"] or Decimal(0)
     )
+    expense = Expense.objects.filter(created__gte=start, created__lt=end).aggregate(total=Sum("amount"))["total"] or Decimal(0)
     return {"received": received, "expense": expense, "profit": received - expense}
 
 

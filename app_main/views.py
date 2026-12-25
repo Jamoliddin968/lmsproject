@@ -52,7 +52,7 @@ def dashboard(request):
     ]
     salary_rows = get_salary_rows(year, month)
     received_for_month = int(
-        Payment.objects.filter(created__gte=start, created__lt=end, year=year, month=str(month)).aggregate(total=Sum("amount"))["total"] or 0
+        Payment.objects.filter(paid_at__gte=month_start(year, month), paid_at__lte=month_end(year, month), year=year, month=str(month)).aggregate(total=Sum("amount"))["total"] or 0
     )
 
     # 1. Tanlangan yil oylari: kelgan pul, xarajat va sof foyda (joriy yilda faqat joriy oygacha)
@@ -99,9 +99,9 @@ def dashboard(request):
     consecutive_absentees = get_consecutive_absentees(Group.objects.all(), count=3) if is_current else []
 
     # 3. Fanlar bo'yicha yil davomida kelgan pul (yig'indisi grafikdagi yillik jamiga teng)
-    year_payments = Payment.objects.filter(created__gte=month_datetime_range(year, 1)[0], created__lt=month_datetime_range(year, 12)[1])
-    first_payment = Payment.objects.order_by("created").first()
-    first_year = min(timezone.localtime(first_payment.created).year if first_payment else today.year, today.year - 1, year)
+    year_payments = Payment.objects.filter(paid_at__gte=month_start(year, 1), paid_at__lte=month_end(year, 12))
+    first_payment = Payment.objects.order_by("paid_at").first()
+    first_year = min(first_payment.paid_at.year if first_payment else today.year, today.year - 1, year)
     subjects = []
     for subject in Subject.objects.all():
         total = int(year_payments.filter(group__subject=subject).aggregate(total=Sum("amount"))["total"] or 0)
@@ -613,17 +613,12 @@ def filter_payments(request):
             Q(_group__icontains=search)
         )
 
-    # Sana oralig'i [date_from 00:00, date_to + 1 kun 00:00) ko'rinishida filtrlanadi:
-    # `created` ustunidagi indeksdan foydalanadi va yil/oy/kunni alohida solishtirishdagi
-    # xato bo'lmaydi (masalan, "15-martdan" filtri 1-aprel to'lovlarini yashirmaydi)
+    # To'langan sana oralig'i, ikkala chegara ham kiradi
     try:
         if date_from:
-            start = datetime.strptime(date_from, "%Y-%m-%d")
-            payments = payments.filter(created__gte=timezone.make_aware(start))
-
+            payments = payments.filter(paid_at__gte=datetime.strptime(date_from, "%Y-%m-%d").date())
         if date_to:
-            end = datetime.strptime(date_to, "%Y-%m-%d") + timedelta(days=1)
-            payments = payments.filter(created__lt=timezone.make_aware(end))
+            payments = payments.filter(paid_at__lte=datetime.strptime(date_to, "%Y-%m-%d").date())
     except ValueError:
         pass  # noto'g'ri formatdagi sana e'tiborga olinmaydi
 
@@ -678,7 +673,7 @@ def export_payments(request):
             payment.get_month_display(),
             payment.year,
             payment.amount,
-            payment.created,
+            payment.paid_at,
             payment.created_by or "-",
         )
         for index, payment in enumerate(payments, start=1)
@@ -690,7 +685,7 @@ def export_payments(request):
     excel.add_table(
         ws,
         title=f"{title} ({timezone.localtime():%d.%m.%Y %H:%M} holatiga)",
-        headers=["№", "F.I.Sh", "Guruh", "Oy", "Yil", "Summa", "Yaratilgan sana", "Kiritgan"],
+        headers=["№", "F.I.Sh", "Guruh", "Oy", "Yil", "Summa", "To'langan sana", "Kiritgan"],
         rows=rows,
         money_columns=(5,),
         total_columns=(5,),
@@ -1314,9 +1309,9 @@ def export_monthly_report(request):
     excel.add_table(
         ws3,
         title=f"{month_label} {year} uchun to'lovlar",
-        headers=["№", "F.I.Sh", "Guruh", "Summa", "Yaratilgan sana", "Kiritgan"],
+        headers=["№", "F.I.Sh", "Guruh", "Summa", "To'langan sana", "Kiritgan"],
         rows=[
-            (index, p.get_student or "-", p.get_group or "-", p.amount, p.created, p.created_by or "-")
+            (index, p.get_student or "-", p.get_group or "-", p.amount, p.paid_at, p.created_by or "-")
             for index, p in enumerate(payments, start=1)
         ],
         money_columns=(3,),

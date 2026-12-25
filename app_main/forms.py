@@ -71,7 +71,10 @@ class PaymentForm(BaseForm):
 
     class Meta:
         model = Payment
-        fields = ["student", "group", "year", "month", "amount"]
+        fields = ["student", "group", "year", "month", "amount", "paid_at"]
+        labels = {"paid_at": "To'langan sana"}
+        help_texts = {"paid_at": "Pul qo'lingizga kelgan kun. Oy tushumi va sof foyda shu sana bo'yicha hisoblanadi"}
+        widgets = {"paid_at": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -91,6 +94,16 @@ class PaymentForm(BaseForm):
             self.initial["year"] = current
 
         self.fields["amount"].widget.attrs["min"] = "1"
+        self.fields["paid_at"].widget.attrs["class"] += " [color-scheme:dark]"
+        self.fields["paid_at"].widget.attrs["max"] = timezone.localdate().isoformat()
+
+    def clean_paid_at(self):
+        paid_at = self.cleaned_data["paid_at"]
+        if paid_at > timezone.localdate():
+            raise ValidationError("To'langan sana kelajakda bo'lishi mumkin emas")
+        if paid_at.year < 2000:
+            raise ValidationError("Yil noto'g'ri")
+        return paid_at
 
     def clean(self):
         cleaned = super().clean()

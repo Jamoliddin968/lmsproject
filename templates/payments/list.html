@@ -168,7 +168,7 @@
                 <span class="font-semibold text-start">Guruh</span>
                 <span class="font-semibold text-center">Oy / Yil</span>
                 <span class="font-semibold text-center">Summa (so'm)</span>
-                <span class="font-semibold text-center">Yaratilgan / Kiritgan</span>
+                <span class="font-semibold text-center">To'langan / Kiritgan</span>
                 <span class="font-semibold text-end">Amallar</span>
             </div>
 
@@ -180,7 +180,7 @@
                     <span class="text-center">{{ payment.get_month_display }} <span class="text-slate-500 text-sm">{{ payment.year }}</span></span>
                     <span class="text-center {% if payment.is_cancelled %}line-through text-slate-500{% endif %}">{{ payment.amount|intcomma }}</span>
                     <span class="flex flex-col items-center text-sm text-slate-300 whitespace-nowrap">
-                        {{ payment.created|date:"d.m.Y H:i" }}
+                        <span title="Tizimga kiritilgan: {{ payment.created|date:'d.m.Y H:i' }}">{{ payment.paid_at|date:"d.m.Y" }}</span>
                         {% if payment.created_by %}<span class="text-xs text-slate-500 truncate max-w-full" title="Kiritgan: {{ payment.created_by }}">{{ payment.created_by }}</span>{% endif %}
                     </span>
                     <span class="flex items-center gap-1 justify-end">

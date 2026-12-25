@@ -78,12 +78,12 @@ class EnrollmentTests(BaseCase):
 
     def test_former_student_can_pay_old_debt(self):
         self.enroll(self.prev, left_at=self.prev + timedelta(days=20))
-        data = {"student": self.student.id, "group": self.group.id, "year": self.prev.year, "month": self.prev.month, "amount": 300}
+        data = {"student": self.student.id, "group": self.group.id, "paid_at": self.today, "year": self.prev.year, "month": self.prev.month, "amount": 300}
         self.assertEqual(self.client.post("/add-payment/", data).status_code, 302)
         self.assertEqual(self.debts(self.prev)[self.key], 0)
 
     def test_stranger_cannot_pay(self):
-        data = {"student": self.student.id, "group": self.group.id, "year": self.this.year, "month": self.this.month, "amount": 300}
+        data = {"student": self.student.id, "group": self.group.id, "paid_at": self.today, "year": self.this.year, "month": self.this.month, "amount": 300}
         self.assertIn("group", self.client.post("/add-payment/", data).context["form"].errors)
 
     def test_edit_dates(self):
@@ -164,7 +164,7 @@ class GroupTermTests(BaseCase):
         GroupTerm.objects.update(start=self.prev)
         self.enroll(self.prev)
         self.edit_group(price=500)
-        data = {"student": self.student.id, "group": self.group.id, "year": self.prev.year, "month": self.prev.month, "amount": 400}
+        data = {"student": self.student.id, "group": self.group.id, "paid_at": self.today, "year": self.prev.year, "month": self.prev.month, "amount": 400}
         self.assertIn("amount", self.client.post("/add-payment/", data).context["form"].errors)
         data.update(year=self.this.year, month=self.this.month)
         self.assertEqual(self.client.post("/add-payment/", data).status_code, 302)
@@ -258,7 +258,7 @@ class ChangeLogTests(BaseCase):
         self.enroll(self.this)
         payment = self.pay(self.this, 300)
         ChangeLog.objects.all().delete()
-        data = {"student": self.student.id, "group": self.group.id, "year": self.this.year, "month": self.this.month, "amount": 250}
+        data = {"student": self.student.id, "group": self.group.id, "paid_at": self.today, "year": self.this.year, "month": self.this.month, "amount": 250}
         self.client.post(f"/edit-payment/{payment.id}/", data)
         log = ChangeLog.objects.get()
         self.assertEqual((log.action, log.user_name, log.changes), ("update", "Bir Admin", [{"field": "Summa", "old": "300", "new": "250"}]))
@@ -313,7 +313,7 @@ class DashboardTests(BaseCase):
     def test_past_month_and_year(self):
         payment = self.pay(self.prev, 700)
         old = timezone.now().replace(year=self.today.year - 1, month=3, day=10)
-        Payment.objects.filter(pk=payment.pk).update(created=old)
+        Payment.objects.filter(pk=payment.pk).update(paid_at=old.date())
         page = self.client.get(f"/?year={old.year}&month=3")
         self.assertEqual((page.context["received_total"], page.context["profit"], len(page.context["months"])), (700, 700, 12))
         self.assertEqual(page.context["subjects"][0]["total"], 700)
@@ -343,6 +343,25 @@ class DashboardTests(BaseCase):
 
     def test_empty_database(self):
         self.assertEqual(self.client.get("/").status_code, 200)
+
+
+class PaidAtTests(BaseCase):
+    def data(self, **kwargs):
+        return {"student": self.student.id, "group": self.group.id, "year": self.prev.year, "month": self.prev.month, "amount": 300, **kwargs}
+
+    def test_late_entry_goes_to_month_when_money_arrived(self):
+        self.enroll(self.prev)
+        day = self.prev + timedelta(days=4)
+        self.assertEqual(self.client.post("/add-payment/", self.data(paid_at=day)).status_code, 302)
+        self.assertEqual(self.client.get("/").context["received_total"], 0)
+        self.assertEqual(self.client.get(f"/?year={day.year}&month={day.month}").context["received_total"], 300)
+        self.assertEqual(self.client.get(f"/payments/?date_from={day}&date_to={day}").context["total"], 300)
+
+    def test_default_is_today_and_future_or_empty_is_rejected(self):
+        self.enroll(self.prev)
+        self.assertEqual(self.client.get("/add-payment/").context["form"]["paid_at"].value(), self.today)
+        for value in (self.today + timedelta(days=1), ""):
+            self.assertIn("paid_at", self.client.post("/add-payment/", self.data(paid_at=value)).context["form"].errors)
 
 
 class PageTests(BaseCase):

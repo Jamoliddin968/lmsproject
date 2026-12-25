@@ -2,7 +2,7 @@
 Excel (.xlsx) fayllarini yaratish uchun umumiy yordamchilar (openpyxl).
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from django.http import HttpResponse
@@ -54,6 +54,8 @@ def add_table(ws, title, headers, rows, money_columns=(), total_columns=(), star
                 cell.number_format = MONEY_FORMAT
             elif isinstance(value, datetime):
                 cell.number_format = "DD.MM.YYYY HH:MM"
+            elif isinstance(value, date):
+                cell.number_format = "DD.MM.YYYY"
         row += 1
 
     if total_columns and rows:

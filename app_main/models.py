@@ -2,6 +2,7 @@ from uuid import uuid4
 from datetime import datetime
 
 from django.db import models
+from django.utils import timezone
 from django.core.validators import MinValueValidator
 
 from app_users.models import User
@@ -92,6 +93,8 @@ class Payment(models.Model):
     year        = models.IntegerField()
     month       = models.CharField(max_length=2, choices=MonthChoices.choices)
     amount      = models.DecimalField(max_digits=12, decimal_places=2)
+    # Pul kelgan kun: oy tushumi va sof foyda shu bo'yicha hisoblanadi (created — tizimga kiritilgan vaqt)
+    paid_at     = models.DateField(default=timezone.localdate, db_index=True)
     created_by  = models.CharField(max_length=100, null=True, blank=True)
 
     # Moliyaviy yozuv o'chirilmaydi, faqat bekor qilingan deb belgilanadi (tarix saqlanadi)

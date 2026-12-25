@@ -74,14 +74,14 @@
         <h2 class="text-lg font-semibold text-white">To'lovlar tarixi</h2>
         <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="grid grid-cols-[1fr_1.5fr_1fr_1fr_1.5fr_1fr] items-center gap-x-3 py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400 font-semibold">
-                <span>Qaysi oy uchun</span><span>Guruh</span><span>Summa</span><span>Kiritilgan</span><span>Kim kiritgan</span><span>Holati</span>
+                <span>Qaysi oy uchun</span><span>Guruh</span><span>Summa</span><span>To'langan sana</span><span>Kim kiritgan</span><span>Holati</span>
             </div>
             {% for payment in payments %}
                 <div class="grid grid-cols-[1fr_1.5fr_1fr_1fr_1.5fr_1fr] items-center gap-x-3 py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition text-sm">
                     <span>{{ payment.get_month_display }} {{ payment.year }}</span>
                     <span>{{ payment.get_group|default:"-" }}</span>
                     <span>{{ payment.amount|floatformat:0|intcomma }}</span>
-                    <span>{{ payment.created|date:"d.m.Y H:i" }}</span>
+                    <span title="Tizimga kiritilgan: {{ payment.created|date:'d.m.Y H:i' }}">{{ payment.paid_at|date:"d.m.Y" }}</span>
                     <span>{{ payment.created_by|default:"-" }}</span>
                     <span>{% if payment.is_cancelled %}<span class="text-red-400">Bekor qilingan</span>{% else %}<span class="text-green-400">Faol</span>{% endif %}</span>
                 </div>
