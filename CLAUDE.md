@@ -21,7 +21,7 @@ There are no tests and no linter configured. If tests are added, run a single on
 
 `db.sqlite3` is the working database and is not tracked by git (nor are its backups or `media/`), so changes to it cannot be reverted; before data-changing migrations it has been copied to `db.sqlite3.backup-<date>`.
 
-**Root scripts are not part of the Django app.** `sms.py PHONE TEXT` sends a real, paid SMS through Eskiz, so never run it that way without the user's approval; `sms.py --status ID` only reads a message's status. Do not run or import `main.py` / `main2.py`: they submit registrations to an external website as soon as they are loaded.
+**Root scripts are not part of the Django app.** Do not run or import `sms.py`: it sends a real, paid SMS through Eskiz as soon as it is loaded. Do not run or import `main.py` / `main2.py`: they submit registrations to an external website as soon as they are loaded.
 
 ## Configuration
 
