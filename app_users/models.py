@@ -42,3 +42,15 @@ class User(AbstractBaseUser, PermissionsMixin):
         ordering = ["-created"]
         verbose_name = "Xodim"
         verbose_name_plural = "Xodimlar"
+
+
+class LoginAttempt(models.Model):
+    """Muvaffaqiyatsiz kirish urinishi (vaqtincha bloklash uchun, qarang: lockout.py)"""
+
+    phone_number = models.CharField(max_length=32, blank=True)
+    ip           = models.CharField(max_length=45, db_index=True)
+    created      = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Kirish urinishi"
+        verbose_name_plural = "Kirish urinishlari"

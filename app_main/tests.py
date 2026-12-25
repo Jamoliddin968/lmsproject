@@ -1,0 +1,215 @@
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.test import TestCase
+from django.utils import timezone
+
+from app_main.models import ChangeLog, Enrollment, Expense, Group, GroupTerm, Payment, SalaryRate, Student, Subject
+from app_main.utils import get_group_price, get_membership_debts, get_salary_rows, get_student_billing
+from app_users.enums import UserRoles
+from app_users.models import User
+
+
+class BaseCase(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user("Admin", "Bir", "+998901110001", role=UserRoles.ADMIN)
+        self.teacher = User.objects.create_user("Ustoz", "Bir", "+998901110002")
+        self.teacher2 = User.objects.create_user("Ustoz", "Ikki", "+998901110003")
+        self.subject = Subject.objects.create(name="Fan")
+        self.group = Group.objects.create(name="G1", subject=self.subject, teacher=self.teacher, price=Decimal(300))
+        self.student = Student.objects.create(first_name="Ali", last_name="Valiyev")
+        self.key = (self.student.id, self.group.id)
+        self.client.force_login(self.admin)
+
+        self.today = timezone.localdate()
+        self.this = self.today.replace(day=1)
+        self.prev = (self.this - timedelta(days=1)).replace(day=1)
+        self.prev2 = (self.prev - timedelta(days=1)).replace(day=1)
+        self.next = (self.this + timedelta(days=32)).replace(day=1)
+
+    def debts(self, month):
+        return get_membership_debts(month.year, str(month.month))
+
+    def enroll(self, joined_at, left_at=None):
+        self.student.groups.add(self.group)
+        enrollment = self.student.enrollments.get(left_at=None)
+        enrollment.joined_at = joined_at
+        enrollment.save()
+        if left_at:
+            self.student.groups.remove(self.group)
+            Enrollment.objects.filter(pk=enrollment.pk).update(left_at=left_at)
+        return enrollment
+
+    def pay(self, month, amount, **kwargs):
+        return Payment.objects.create(student=self.student, group=self.group, year=month.year, month=str(month.month), amount=amount, **kwargs)
+
+
+class EnrollmentTests(BaseCase):
+    def test_every_way_of_changing_membership_is_tracked(self):
+        self.client.post(f"/groups/{self.group.id}/add-students/", {"students": [self.student.id]})
+        self.assertEqual(self.student.enrollments.get().joined_at, self.today)
+        Enrollment.objects.update(joined_at=self.prev)
+
+        self.client.post(f"/groups/{self.group.id}/remove-student/{self.student.id}/")
+        self.assertEqual(self.student.enrollments.get().left_at, self.today)
+
+        # shu kuni qaytarilsa, eski davr davom etadi
+        data = {"first_name": "Ali", "last_name": "Valiyev", "groups": [self.group.id]}
+        self.client.post(f"/edit-student/{self.student.id}/", data)
+        self.assertIsNone(self.student.enrollments.get().left_at)
+        self.client.post(f"/edit-student/{self.student.id}/", data)
+        self.assertEqual(self.student.enrollments.count(), 1)
+
+        self.student.groups.clear()
+        self.assertEqual(self.student.enrollments.get().left_at, self.today)
+
+    def test_same_day_mistake_leaves_no_debt(self):
+        self.student.groups.add(self.group)
+        self.student.groups.remove(self.group)
+        self.assertFalse(Enrollment.objects.exists())
+
+    def test_debt_only_for_studied_months(self):
+        self.enroll(self.prev + timedelta(days=9), left_at=self.prev + timedelta(days=20))
+        self.assertNotIn(self.key, self.debts(self.prev2))
+        self.assertEqual(self.debts(self.prev)[self.key], 300)
+        self.assertNotIn(self.key, self.debts(self.this))
+
+    def test_former_student_can_pay_old_debt(self):
+        self.enroll(self.prev, left_at=self.prev + timedelta(days=20))
+        data = {"student": self.student.id, "group": self.group.id, "year": self.prev.year, "month": self.prev.month, "amount": 300}
+        self.assertEqual(self.client.post("/add-payment/", data).status_code, 302)
+        self.assertEqual(self.debts(self.prev)[self.key], 0)
+
+    def test_stranger_cannot_pay(self):
+        data = {"student": self.student.id, "group": self.group.id, "year": self.this.year, "month": self.this.month, "amount": 300}
+        self.assertIn("group", self.client.post("/add-payment/", data).context["form"].errors)
+
+    def test_edit_dates(self):
+        enrollment = self.enroll(self.prev)
+        Enrollment.objects.update(is_estimated=True)
+        url = f"/edit-enrollment/{enrollment.id}/"
+        self.assertEqual(self.client.post(url, {"joined_at": self.today + timedelta(days=1)}).status_code, 200)
+        self.assertEqual(self.client.post(url, {"joined_at": self.prev2}).status_code, 302)
+        enrollment.refresh_from_db()
+        self.assertEqual((enrollment.joined_at, enrollment.is_estimated), (self.prev2, False))
+
+
+class GroupTermTests(BaseCase):
+    def edit_group(self, **kwargs):
+        data = {"name": "G1", "subject": self.subject.id, "teacher": self.teacher.id, "price": 300, "term_from": "current", **kwargs}
+        self.assertEqual(self.client.post(f"/edit-group/{self.group.id}/", data).status_code, 302)
+        self.group.refresh_from_db()
+
+    def price(self, month):
+        return get_group_price(self.group, month.year, month.month)
+
+    def test_new_price_does_not_touch_past(self):
+        GroupTerm.objects.update(start=self.prev)
+        self.enroll(self.prev)
+        self.edit_group(price=500)
+        self.assertEqual([self.price(m) for m in (self.prev2, self.prev, self.this)], [300, 300, 500])
+        self.assertEqual([row["debt"] for row in get_student_billing(self.student)], [500, 300])
+
+    def test_price_from_next_month_and_cancelling_it(self):
+        self.edit_group(price=500, term_from="next")
+        self.assertEqual([self.price(m) for m in (self.this, self.next)], [300, 500])
+        self.edit_group(price=400)
+        self.assertEqual([self.price(m) for m in (self.this, self.next)], [400, 400])
+
+    def test_payment_limit_uses_price_of_paid_month(self):
+        GroupTerm.objects.update(start=self.prev)
+        self.enroll(self.prev)
+        self.edit_group(price=500)
+        data = {"student": self.student.id, "group": self.group.id, "year": self.prev.year, "month": self.prev.month, "amount": 400}
+        self.assertIn("amount", self.client.post("/add-payment/", data).context["form"].errors)
+        data.update(year=self.this.year, month=self.this.month)
+        self.assertEqual(self.client.post("/add-payment/", data).status_code, 302)
+
+
+class SalaryTests(BaseCase):
+    def row(self, month, teacher):
+        return next(r for r in get_salary_rows(month.year, str(month.month)) if r["teacher"] == teacher)
+
+    def test_percent_uses_active_payments_and_teacher_of_that_month(self):
+        GroupTerm.objects.update(start=self.prev)
+        self.group.teacher = self.teacher2
+        self.group.save()
+        for teacher in (self.teacher, self.teacher2):
+            SalaryRate.objects.create(teacher=teacher, kind="percent", value=40, start=self.prev)
+        self.pay(self.prev, 200)
+        self.pay(self.prev, 100, is_cancelled=True)
+        self.pay(self.this, 300)
+        self.assertEqual(self.row(self.prev, self.teacher)["salary"], 80)
+        self.assertEqual(self.row(self.prev, self.teacher2)["salary"], 0)
+        self.assertEqual(self.row(self.this, self.teacher2)["salary"], 120)
+
+    def test_rate_change_and_payment(self):
+        query = f"?year={self.this.year}&month={self.this.month}"
+        SalaryRate.objects.create(teacher=self.teacher, kind="fixed", value=1000, start=self.prev)
+        self.client.post(f"/salaries/{self.teacher.id}/rate/{query}", {"kind": "fixed", "value": 2000, "year": self.this.year, "month": self.this.month})
+        self.assertEqual(self.row(self.prev, self.teacher)["salary"], 1000)
+        self.assertEqual(self.row(self.this, self.teacher)["salary"], 2000)
+
+        response = self.client.post(f"/salaries/{self.teacher.id}/pay/{query}", {"amount": 1500, "description": ""})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.row(self.this, self.teacher)["rest"], 500)
+        self.assertEqual(self.row(self.prev, self.teacher)["paid"], 0)
+        self.assertEqual(Expense.objects.get().user, self.teacher)
+
+    def test_percent_over_100_rejected(self):
+        response = self.client.post(f"/salaries/{self.teacher.id}/rate/", {"kind": "percent", "value": 101, "year": self.this.year, "month": 1})
+        self.assertIn("value", response.context["form"].errors)
+
+
+class ChangeLogTests(BaseCase):
+    def test_payment_edit_and_cancel(self):
+        self.enroll(self.this)
+        payment = self.pay(self.this, 300)
+        ChangeLog.objects.all().delete()
+        data = {"student": self.student.id, "group": self.group.id, "year": self.this.year, "month": self.this.month, "amount": 250}
+        self.client.post(f"/edit-payment/{payment.id}/", data)
+        log = ChangeLog.objects.get()
+        self.assertEqual((log.action, log.user_name, log.changes), ("update", "Bir Admin", [{"field": "Summa", "old": "300", "new": "250"}]))
+        self.client.post(f"/edit-payment/{payment.id}/", data)
+        self.assertEqual(ChangeLog.objects.count(), 1)      # o'zgarish bo'lmasa yozilmaydi
+        self.client.post(f"/delete-payment/{payment.id}/")
+        self.assertTrue(ChangeLog.objects.filter(action="cancel", object_id=payment.id).exists())
+
+    def test_deleted_expense_is_kept_in_history(self):
+        expense = Expense.objects.create(user=self.teacher, amount=700, description="Ijara")
+        self.client.post(f"/delete-expense/{expense.id}/")
+        log = ChangeLog.objects.get(action="delete")
+        self.assertIn({"field": "Summa", "old": "700", "new": ""}, log.changes)
+
+    def test_password_hash_is_never_logged(self):
+        self.teacher.set_password("Yangi-parol-77")
+        self.teacher.save()
+        log = ChangeLog.objects.get(object_id=self.teacher.id, action="update")
+        self.assertEqual(log.changes, [{"field": "Parol", "old": "", "new": "almashtirildi"}])
+
+    def test_deleting_student_keeps_payments_and_logs_once(self):
+        self.enroll(self.prev)
+        payment = self.pay(self.prev, 300)
+        ChangeLog.objects.all().delete()
+        self.client.post(f"/delete-student/{self.student.id}/")
+        self.assertEqual(ChangeLog.objects.get().object_type, "student")
+        payment.refresh_from_db()
+        self.assertIn("Ali", payment.get_student)
+
+
+class PageTests(BaseCase):
+    def test_expenses_by_month(self):
+        old = Expense.objects.create(user=self.teacher, amount=111)
+        Expense.objects.filter(pk=old.pk).update(created=timezone.now().replace(day=15) - timedelta(days=31))
+        Expense.objects.create(user=self.teacher, amount=222)
+        self.assertEqual(self.client.get("/expenses/").context["total"], 222)
+        month = timezone.localtime(Expense.objects.get(pk=old.pk).created)
+        self.assertEqual(self.client.get(f"/expenses/?year={month.year}&month={month.month}").context["total"], 111)
+        self.assertEqual(self.client.get("/expenses/?year=99999&month=77").status_code, 200)
+
+    def test_teacher_cannot_open_admin_pages(self):
+        enrollment = self.enroll(self.prev)
+        self.client.force_login(self.teacher)
+        for url in (f"/students/{self.student.id}/", f"/edit-enrollment/{enrollment.id}/", "/salaries/", "/history/",
+                    f"/salaries/{self.teacher.id}/rate/", f"/salaries/{self.teacher.id}/pay/"):
+            self.assertRedirects(self.client.get(url), "/groups/", fetch_redirect_response=False)

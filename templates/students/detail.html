@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %} {{ student.full_name }} {% endblock title %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="flex items-center justify-between gap-4">
+            <a href="/students/" class="flex items-center gap-1 py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white active:scale-[0.98] rounded-lg transition"><span class="material-icons !text-xl">arrow_back</span>Orqaga</a>
+            <a href="/edit-student/{{ student.id }}/?next={{ request.path|urlencode }}" class="flex items-center gap-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium rounded-lg transition"><span class="material-icons !text-xl">edit</span>Tahrirlash</a>
+        </div>
+        {% for message in messages %}
+            <p class="text-sm font-semibold {% if message.tags == 'error' %}text-red-400{% else %}text-green-400{% endif %}">{{ message }}</p>
+        {% endfor %}
+        <div class="flex flex-wrap gap-x-8 gap-y-2 bg-slate-900 border border-slate-800 rounded-xl p-5 text-sm">
+            <span class="text-slate-400">Telefon: <span class="text-white">{{ student.phone_number|default:"-" }}</span></span>
+            <span class="text-slate-400">Email: <span class="text-white">{{ student.email|default:"-" }}</span></span>
+            <span class="text-slate-400">Manzil: <span class="text-white">{{ student.address|default:"-" }}</span></span>
+            <span class="text-slate-400">Tizimga kiritilgan: <span class="text-white">{{ student.created|date:"d.m.Y" }}</span></span>
+        </div>
+        <div class="grid grid-cols-3 gap-4">
+            <div class="flex flex-col gap-1 bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <span class="text-xs uppercase tracking-wider text-slate-400">Jami qarz</span>
+                <span class="text-lg font-semibold {% if debt_total %}text-red-400{% else %}text-green-400{% endif %}">{{ debt_total|floatformat:0|intcomma }} so'm</span>
+            </div>
+            <div class="flex flex-col gap-1 bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <span class="text-xs uppercase tracking-wider text-slate-400">Jami to'lagan</span>
+                <span class="text-lg font-semibold text-white">{{ paid_total|floatformat:0|intcomma }} so'm</span>
+            </div>
+            <div class="flex flex-col gap-1 bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <span class="text-xs uppercase tracking-wider text-slate-400">Davomat</span>
+                <span class="text-lg font-semibold text-white">{% if attendance_percent is None %}-{% else %}{{ attendance_percent }}% ({{ attendance_present }} / {{ attendance_total }}){% endif %}</span>
+            </div>
+        </div>
+        {% if has_estimated %}
+            <p class="text-sm text-amber-300">Ayrim guruhlarga qo'shilgan sana taxminiy, shuning uchun eski oylar qarzi ham taxminiy. Sanani quyida to'g'rilang.</p>
+        {% endif %}
+        <h2 class="text-lg font-semibold text-white">Guruhlar</h2>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-[1.5fr_1fr_1.5fr_1.2fr_1.2fr_60px] items-center gap-x-3 py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400 font-semibold">
+                <span>Guruh</span><span>Fan</span><span>Ustoz</span><span>Qo'shilgan</span><span>Oxirgi kuni</span><span></span>
+            </div>
+            {% for enrollment in enrollments %}
+                <div class="grid grid-cols-[1.5fr_1fr_1.5fr_1.2fr_1.2fr_60px] items-center gap-x-3 py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition text-sm">
+                    <a href="/groups/{{ enrollment.group_id }}/" class="underline hover:no-underline">{{ enrollment.group.name }}</a>
+                    <span>{{ enrollment.group.subject.name }}</span>
+                    <span>{{ enrollment.group.teacher.full_name|default:"-" }}</span>
+                    <span>{{ enrollment.joined_at|date:"d.m.Y" }}{% if enrollment.is_estimated %} <span class="text-amber-300 text-xs">taxminiy</span>{% endif %}</span>
+                    <span>{% if enrollment.left_at %}{{ enrollment.left_at|date:"d.m.Y" }}{% else %}<span class="text-green-400">O'qiyapti</span>{% endif %}</span>
+                    <a href="/edit-enrollment/{{ enrollment.id }}/" title="Sanani tuzatish" class="text-end"><span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 transition">edit_calendar</span></a>
+                </div>
+            {% empty %}
+                <div class="py-8 border-t border-slate-800 text-center text-slate-500 text-sm">Hech qaysi guruhda o'qimagan</div>
+            {% endfor %}
+        </div>
+        <h2 class="text-lg font-semibold text-white">Oylar bo'yicha hisob</h2>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-[1fr_1.5fr_1fr_1fr_1fr_60px] items-center gap-x-3 py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400 font-semibold">
+                <span>Oy</span><span>Guruh</span><span>Narx</span><span>To'langan</span><span>Qarz</span><span></span>
+            </div>
+            {% for row in billing %}
+                <div class="grid grid-cols-[1fr_1.5fr_1fr_1fr_1fr_60px] items-center gap-x-3 py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition text-sm">
+                    <span>{{ row.month_label }} {{ row.year }}</span>
+                    <span>{{ row.group.name }}</span>
+                    <span>{{ row.price|floatformat:0|intcomma }}</span>
+                    <span>{{ row.paid|floatformat:0|intcomma }}</span>
+                    <span class="{% if row.debt %}text-red-400{% else %}text-green-400{% endif %}">{% if row.debt %}{{ row.debt|floatformat:0|intcomma }}{% else %}To'langan{% endif %}</span>
+                    <span class="text-end">{% if row.debt %}<a href="/add-payment/?student={{ student.id }}&group={{ row.group.id }}&year={{ row.year }}&month={{ row.month }}&amount={{ row.debt|floatformat:0 }}&next={{ request.path|urlencode }}" title="To'lov qo'shish"><span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-green-400 hover:bg-slate-800 transition">payments</span></a>{% endif %}</span>
+                </div>
+            {% empty %}
+                <div class="py-8 border-t border-slate-800 text-center text-slate-500 text-sm">Hisob yo'q</div>
+            {% endfor %}
+        </div>
+        <h2 class="text-lg font-semibold text-white">To'lovlar tarixi</h2>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-[1fr_1.5fr_1fr_1fr_1.5fr_1fr] items-center gap-x-3 py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400 font-semibold">
+                <span>Qaysi oy uchun</span><span>Guruh</span><span>Summa</span><span>Kiritilgan</span><span>Kim kiritgan</span><span>Holati</span>
+            </div>
+            {% for payment in payments %}
+                <div class="grid grid-cols-[1fr_1.5fr_1fr_1fr_1.5fr_1fr] items-center gap-x-3 py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition text-sm">
+                    <span>{{ payment.get_month_display }} {{ payment.year }}</span>
+                    <span>{{ payment.get_group|default:"-" }}</span>
+                    <span>{{ payment.amount|floatformat:0|intcomma }}</span>
+                    <span>{{ payment.created|date:"d.m.Y H:i" }}</span>
+                    <span>{{ payment.created_by|default:"-" }}</span>
+                    <span>{% if payment.is_cancelled %}<span class="text-red-400">Bekor qilingan</span>{% else %}<span class="text-green-400">Faol</span>{% endif %}</span>
+                </div>
+            {% empty %}
+                <div class="py-8 border-t border-slate-800 text-center text-slate-500 text-sm">To'lovlar yo'q</div>
+            {% endfor %}
+        </div>
+        <h2 class="text-lg font-semibold text-white">Oxirgi 20 dars</h2>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-[1fr_2fr_1fr] items-center gap-x-3 py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400 font-semibold">
+                <span>Sana</span><span>Guruh</span><span>Davomat</span>
+            </div>
+            {% for record in attendance %}
+                <div class="grid grid-cols-[1fr_2fr_1fr] items-center gap-x-3 py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition text-sm">
+                    <span>{{ record.lesson.date|date:"d.m.Y" }}</span>
+                    <span>{{ record.lesson.group.name }}</span>
+                    <span>{% if record.is_present %}<span class="text-green-400">Keldi</span>{% else %}<span class="text-red-400">Kelmadi</span>{% endif %}</span>
+                </div>
+            {% empty %}
+                <div class="py-8 border-t border-slate-800 text-center text-slate-500 text-sm">Yo'qlama yozuvlari yo'q</div>
+            {% endfor %}
+        </div>
+    </div>
+{% endblock content %}

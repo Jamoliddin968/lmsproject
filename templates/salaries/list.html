@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %} Ustozlar maoshi {% endblock title %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <div class="flex items-center justify-between gap-4">
+            <div class="flex items-center gap-2">
+                <a href="{% querystring year=prev.year month=prev.month page=None %}" aria-label="Oldingi oy" class="flex items-center justify-center size-10 border border-slate-700 text-slate-200 hover:bg-slate-800 rounded-lg transition"><span class="material-icons !text-xl">chevron_left</span></a>
+                <span class="min-w-36 text-center text-white font-medium">{{ month_label }} {{ year }}</span>
+                <a href="{% querystring year=next.year month=next.month page=None %}" aria-label="Keyingi oy" class="flex items-center justify-center size-10 border border-slate-700 text-slate-200 hover:bg-slate-800 rounded-lg transition"><span class="material-icons !text-xl">chevron_right</span></a>
+            </div>
+        </div>
+        {% for message in messages %}
+            <p class="text-sm font-semibold {% if message.tags == 'error' %}text-red-400{% else %}text-green-400{% endif %}">{{ message }}</p>
+        {% endfor %}
+        <div class="grid grid-cols-3 gap-4">
+            <div class="flex flex-col gap-1 bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <span class="text-xs uppercase tracking-wider text-slate-400">Hisoblangan maosh</span>
+                <span class="text-lg font-semibold text-white">{{ salary_total|floatformat:0|intcomma }} so'm</span>
+            </div>
+            <div class="flex flex-col gap-1 bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <span class="text-xs uppercase tracking-wider text-slate-400">Berilgan</span>
+                <span class="text-lg font-semibold text-green-400">{{ paid_total|floatformat:0|intcomma }} so'm</span>
+            </div>
+            <div class="flex flex-col gap-1 bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <span class="text-xs uppercase tracking-wider text-slate-400">Berilishi kerak</span>
+                <span class="text-lg font-semibold text-amber-300">{{ rest_total|floatformat:0|intcomma }} so'm</span>
+            </div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-[1.5fr_1.4fr_1fr_1fr_1fr_1.1fr_100px] items-center gap-x-3 py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400 font-semibold">
+                <span>Ustoz</span><span>Shart</span><span class="text-end">Guruhlar tushumi</span><span class="text-end">Maosh</span><span class="text-end">Berilgan</span><span class="text-end">Qoldiq</span><span class="text-end">Amallar</span>
+            </div>
+            {% for row in rows %}
+                <div class="grid grid-cols-[1.5fr_1.4fr_1fr_1fr_1fr_1.1fr_100px] items-center gap-x-3 py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
+                    <a href="/employees/{{ row.teacher.id }}/" class="truncate hover:text-indigo-400 transition">{{ row.teacher.full_name }}</a>
+                    <span class="text-sm">{% if not row.rate %}<span class="text-slate-500">Belgilanmagan</span>{% elif row.rate.kind == 'percent' %}{{ row.rate.value|floatformat }}% tushumdan{% else %}{{ row.rate.value|floatformat:0|intcomma }} so'm oyiga{% endif %}</span>
+                    <span class="text-end">{{ row.revenue|floatformat:0|intcomma }}</span>
+                    <span class="text-end">{{ row.salary|floatformat:0|intcomma }}</span>
+                    <span class="text-end">{{ row.paid|floatformat:0|intcomma }}</span>
+                    <span class="text-end {% if row.rest > 0 %}text-amber-300{% elif row.rest < 0 %}text-red-400{% else %}text-slate-400{% endif %}">{{ row.rest|floatformat:0|intcomma }}{% if row.rest < 0 %} (ortiqcha){% endif %}</span>
+                    <span class="flex items-center gap-1 justify-end">
+                        <a href="/salaries/{{ row.teacher.id }}/rate/?year={{ year }}&month={{ month }}" title="Maosh shartini belgilash"><span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 transition">tune</span></a>
+                        {% if row.rate %}<a href="/salaries/{{ row.teacher.id }}/pay/?year={{ year }}&month={{ month }}" title="Maosh berish"><span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-green-400 hover:bg-slate-800 transition">payments</span></a>{% endif %}
+                    </span>
+                </div>
+            {% empty %}
+                <div class="py-8 border-t border-slate-800 text-center text-slate-500 text-sm">Ustozlar yo'q</div>
+            {% endfor %}
+        </div>
+        <p class="text-sm text-slate-500">Tushum — ustoz guruhlariga aynan shu oy uchun qilingan to'lovlar. Berilgan maosh chiqimlar bo'limida ham ko'rinadi.</p>
+    </div>
+{% endblock content %}

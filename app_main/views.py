@@ -10,11 +10,15 @@ from django.db.models import Sum, Q, Count, ProtectedError
 from django.utils import timezone
 
 from app_main.enums import MonthChoices
-from app_main.models import Subject, Group, Payment, Expense, Student, Lesson, Attendance
-from app_main.forms import GroupForm, PaymentForm, StudentForm, SubjectForm, ExpenseForm, EmployeeForm
+from app_main.models import Subject, Group, Payment, Expense, Student, Lesson, Attendance, Enrollment, ChangeLog, SalaryRate
+from app_main.forms import (
+    GroupForm, PaymentForm, StudentForm, SubjectForm, ExpenseForm, EmployeeForm,
+    EnrollmentForm, SalaryRateForm, SalaryPaymentForm,
+)
 from app_main.utils import (
     paginate_queryset, get_membership_debts, get_student_debts, get_next_url,
-    get_month_attendance, get_consecutive_absentees,
+    get_month_attendance, get_consecutive_absentees, get_membership_prices, get_group_price,
+    get_student_billing, get_salary_rows, month_start, month_end, month_datetime_range,
 )
 from app_main.permissions import admin_required, is_admin, is_superadmin, visible_groups, LOGIN_URL, TEACHER_HOME
 from app_main import excel
@@ -43,9 +47,7 @@ def dashboard(request):
     axis = [axis_max // 1_000_000 * i // 4 for i in (4, 3, 2, 1, 0)]  # masalan: 100, 75, 50, 25, 0 (mln)
 
     # 2. Joriy oy: kutilgan va to'langan summa
-    expected_total = 0
-    for group in Group.objects.all():
-        expected_total += int(group.price) * group.student_set.count()
+    expected_total = int(sum(get_membership_prices(year, month).values()))
 
     month_payments = Payment.objects.filter(year=year, month=month)
     paid_total = int(month_payments.aggregate(total=Sum("amount"))["total"] or 0)
@@ -297,13 +299,24 @@ def group_detail(request, group_id):
     # Joriy oy davomati: {(student_id, group_id): {"present", "total"}}
     attendance = get_month_attendance(year, month, group=group)
 
+    price = get_group_price(group, year, month)     # shu oyda amal qiladigan narx
     students = list(group.student_set.all())
     for student in students:
         student.paid = paid_by_student.get(student.id, 0)
-        student.debt = max(group.price - student.paid, 0)     # ortiqcha to'lov qarzni manfiy qilmaydi
+        student.debt = max(price - student.paid, 0)     # ortiqcha to'lov qarzni manfiy qilmaydi
         student.att = attendance.get((student.id, group.id))
 
     debtors = [student for student in students if student.debt > 0]
+
+    # Shu oy guruhdan chiqib ketgan, lekin shu oy uchun qarzi qolganlar
+    member_ids = {student.id for student in students}
+    left_debts = {
+        student_id: debt for (student_id, debt_group_id), debt in get_membership_debts(year, month).items()
+        if debt_group_id == group.id and debt > 0 and student_id not in member_ids
+    }
+    left_debtors = list(Student.objects.filter(id__in=left_debts))
+    for student in left_debtors:
+        student.debt = left_debts[student.id]
 
     if search:
         query = search.lower()
@@ -314,6 +327,8 @@ def group_detail(request, group_id):
 
     context = {
         "group": group,
+        "price": price,
+        "left_debtors": left_debtors,
         "students": students,
         "search": search,
         "year": year,
@@ -343,7 +358,8 @@ def remove_student_from_group(request, group_id, student_id):
     context = {
         "title": "Guruhdan chiqarish",
         "question": f"\"{student.full_name.strip()}\" ni \"{group.name}\" guruhidan chiqarishga ishonchingiz komilmi?",
-        "note": "Talabaning o'zi, boshqa guruhlari va to'lovlari o'chirilmaydi.",
+        "note": "Talabaning o'zi, boshqa guruhlari va to'lovlari o'chirilmaydi. Joriy oy to'lov hisobida qoladi; "
+                "agar bu oy o'qimagan bo'lsa, keyin talaba sahifasida chiqqan sanani o'tgan oyga to'g'rilang.",
         "confirm_text": "Ha, chiqarish",
         "cancel_url": group_url,
     }
@@ -469,18 +485,13 @@ def group_journal(request, group_id):
         student.total = sum(1 for cell in student.cells if cell is not None)
         student.percent = round(student.present / student.total * 100) if student.total else None
 
-    first = datetime(year, int(month), 1)
-    prev_month = (first - timedelta(days=1))
-    next_month = (first + timedelta(days=32)).replace(day=1)
-
     context = {
         "group": group,
         "lessons": lessons,
         "students": students,
         "month_label": month_label,
         "year": year,
-        "prev": {"year": prev_month.year, "month": prev_month.month},
-        "next": {"year": next_month.year, "month": next_month.month},
+        **get_month_nav(year, month),
     }
     return render(request, "groups/journal.html", context=context)
 
@@ -689,12 +700,33 @@ def delete_payment(request, payment_id):
     return render(request, "delete.html", context=context)
 
 
+def get_month_nav(year, month):
+    """Oldingi/keyingi oy havolalari uchun"""
+    first = month_start(year, month)
+    prev_month = first - timedelta(days=1)
+    next_month = month_end(year, month) + timedelta(days=1)
+    return {
+        "prev": {"year": prev_month.year, "month": prev_month.month},
+        "next": {"year": next_month.year, "month": next_month.month},
+    }
+
+
 @admin_required
 def expenses_page(request):
-    active_month = datetime.now().month     # 10
-    active_year = datetime.now().year       # 2026
+    """Tanlangan oyda (standart — joriy oy) kiritilgan chiqimlar"""
+    year, month, month_label = get_report_period(request)
+    search = request.GET.get("search", "").strip()
+    start, end = month_datetime_range(year, month)
 
-    expenses = Expense.objects.filter(created__year=active_year, created__month=active_month)
+    expenses = Expense.objects.filter(created__gte=start, created__lt=end).select_related("user")
+    if search:
+        expenses = expenses.filter(
+            Q(user__first_name__icontains=search) |
+            Q(user__last_name__icontains=search) |
+            Q(user__middle_name__icontains=search) |
+            Q(_user__icontains=search) |
+            Q(description__icontains=search)
+        )
 
     page_obj, paginator = paginate_queryset(
         queryset=expenses,
@@ -709,7 +741,12 @@ def expenses_page(request):
             on_each_side=1,
             on_ends=1
         ),
-        "expenses": expenses,
+        "search": search,
+        "year": year,
+        "month": month,
+        "month_label": month_label,
+        "total": expenses.aggregate(total=Sum("amount"))["total"] or 0,
+        **get_month_nav(year, month),
     }
     return render(request, "expenses/list.html", context=context)
 
@@ -1028,6 +1065,8 @@ def get_report_period(request):
         year = int(request.GET.get("year", now.year))
     except ValueError:
         year = now.year
+    if not 2000 <= year <= 2100:
+        year = now.year
     month = request.GET.get("month", "")
     if month not in MonthChoices.values:
         month = str(now.month)
@@ -1037,6 +1076,7 @@ def get_report_period(request):
 def get_membership_rows(year, month):
     """Har bir "talaba - guruh" a'zoligi uchun: talaba, guruh, narx, to'langan, qarz"""
     debts = get_membership_debts(year, month)
+    prices = get_membership_prices(year, month)
     paid = {
         (student_id, group_id): total
         for student_id, group_id, total in (
@@ -1054,6 +1094,7 @@ def get_membership_rows(year, month):
         rows.append({
             "student": student,
             "group": group,
+            "price": prices[(student_id, group_id)],
             "paid": paid.get((student_id, group_id), 0),
             "debt": debt,
         })
@@ -1080,7 +1121,7 @@ def export_debtors(request):
                 r["student"].phone_number or "-",
                 r["group"].name,
                 r["group"].teacher.full_name.strip() if r["group"].teacher else "-",
-                r["group"].price,
+                r["price"],
                 r["paid"],
                 r["debt"],
             )
@@ -1096,8 +1137,7 @@ def export_debtors(request):
 def export_monthly_report(request):
     """
     Oylik hisobot (4 varaq): umumiy ko'rsatkichlar, guruhlar kesimi, oyning barcha to'lovlari, davomat.
-    Eslatma: kutilgan summa guruhlarning hozirgi tarkibi bo'yicha hisoblanadi
-    (talaba guruhga qachon qo'shilgani saqlanmaydi).
+    Kutilgan summa shu oyda o'qigan talabalar va shu oydagi narxlar bo'yicha hisoblanadi (qarang: get_membership_prices).
     """
     year, month, month_label = get_report_period(request)
     membership_rows = get_membership_rows(year, month)
@@ -1105,7 +1145,7 @@ def export_monthly_report(request):
     expenses = Expense.objects.filter(created__year=year, created__month=int(month))
 
     paid_total = payments.aggregate(total=Sum("amount"))["total"] or 0
-    expected_total = sum(r["group"].price for r in membership_rows)
+    expected_total = sum(r["price"] for r in membership_rows)
     debt_total = sum(r["debt"] for r in membership_rows)
     expense_total = expenses.aggregate(total=Sum("amount"))["total"] or 0
     debtors = {r["student"].id for r in membership_rows if r["debt"] > 0}
@@ -1136,13 +1176,13 @@ def export_monthly_report(request):
         ws.cell(row=next_row, column=1, value=label)
         ws.cell(row=next_row, column=2, value=value)
         next_row += 1
-    ws.cell(row=next_row + 1, column=1, value="Eslatma: kutilgan summa guruhlarning hozirgi tarkibi bo'yicha hisoblangan.").font = excel.Font(italic=True, color="64748B")
+    ws.cell(row=next_row + 1, column=1, value="Eslatma: kutilgan summa shu oyda o'qigan talabalar va shu oydagi narxlar bo'yicha hisoblangan. 25.12.2026 gacha qo'shilgan talabalarning sanasi taxminiy.").font = excel.Font(italic=True, color="64748B")
     excel.autosize(ws)
 
     # 2-varaq: guruhlar kesimi
     by_group = {}
     for r in membership_rows:
-        item = by_group.setdefault(r["group"].id, {"group": r["group"], "count": 0, "paid": 0, "debt": 0, "debtors": 0})
+        item = by_group.setdefault(r["group"].id, {"group": r["group"], "price": r["price"], "count": 0, "paid": 0, "debt": 0, "debtors": 0})
         item["count"] += 1
         item["paid"] += r["paid"]
         item["debt"] += r["debt"]
@@ -1160,8 +1200,8 @@ def export_monthly_report(request):
                 item["group"].subject.name,
                 item["group"].teacher.full_name.strip() if item["group"].teacher else "-",
                 item["count"],
-                item["group"].price,
-                item["group"].price * item["count"],
+                item["price"],
+                item["price"] * item["count"],
                 item["paid"],
                 item["debt"],
                 item["debtors"],
@@ -1207,3 +1247,176 @@ def export_monthly_report(request):
     )
 
     return excel.xlsx_response(wb, f"oylik_hisobot_{year}-{int(month):02d}.xlsx")
+
+
+# ---------------------------------------------------------------------------
+# Talaba sahifasi
+# ---------------------------------------------------------------------------
+
+@admin_required
+def student_detail(request, student_id):
+    """Talabaning guruhlari, oyma-oy qarzi, to'lovlari va davomati"""
+    student = get_object_or_404(Student, id=student_id)
+    billing = get_student_billing(student)
+
+    attendance = student.attendances.select_related("lesson__group").order_by("-lesson__date")
+    totals = attendance.aggregate(total=Count("id"), present=Count("id", filter=Q(is_present=True)))
+
+    context = {
+        "student": student,
+        "enrollments": student.enrollments.select_related("group__subject", "group__teacher"),
+        "billing": billing,
+        "debt_total": sum(row["debt"] for row in billing),
+        "has_estimated": any(row["is_estimated"] for row in billing),
+        "payments": Payment.all_objects.filter(student=student).select_related("group"),
+        "paid_total": Payment.objects.filter(student=student).aggregate(total=Sum("amount"))["total"] or 0,
+        "attendance": attendance[:20],
+        "attendance_total": totals["total"],
+        "attendance_present": totals["present"],
+        "attendance_percent": round(totals["present"] / totals["total"] * 100) if totals["total"] else None,
+    }
+    return render(request, "students/detail.html", context=context)
+
+
+@admin_required
+def edit_enrollment(request, enrollment_id):
+    """Guruhga qo'shilgan/chiqqan sanani tuzatish"""
+    enrollment = get_object_or_404(Enrollment.objects.select_related("student", "group"), id=enrollment_id)
+    form = EnrollmentForm(instance=enrollment)
+
+    if request.method == "POST":
+        form = EnrollmentForm(request.POST, instance=enrollment)
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Sana saqlandi")
+            return redirect(f"/students/{enrollment.student_id}/")
+
+    context = {
+        "title": f"{enrollment.student.full_name.strip()} — {enrollment.group.name}: o'qigan davri",
+        "form": form,
+    }
+    return render(request, "edit.html", context=context)
+
+
+# ---------------------------------------------------------------------------
+# Ustozlar maoshi
+# ---------------------------------------------------------------------------
+
+@admin_required
+def salaries_page(request):
+    year, month, month_label = get_report_period(request)
+    rows = get_salary_rows(year, month)
+
+    context = {
+        "rows": rows,
+        "year": year,
+        "month": month,
+        "month_label": month_label,
+        "salary_total": sum(row["salary"] for row in rows),
+        "paid_total": sum(row["paid"] for row in rows),
+        "rest_total": sum(row["rest"] for row in rows if row["rest"] > 0),
+        **get_month_nav(year, month),
+    }
+    return render(request, "salaries/list.html", context=context)
+
+
+@admin_required
+def set_salary_rate(request, teacher_id):
+    teacher = get_object_or_404(User, id=teacher_id)
+    year, month, _ = get_report_period(request)
+    rate = SalaryRate.objects.filter(teacher=teacher, start__lte=month_start(year, month)).order_by("-start").first()
+
+    initial = {"year": year, "month": month}
+    if rate:
+        initial.update(kind=rate.kind, value=rate.value)
+    form = SalaryRateForm(initial=initial)
+
+    if request.method == "POST":
+        form = SalaryRateForm(request.POST)
+
+        if form.is_valid():
+            form.save(teacher)
+            messages.success(request, f"{teacher.full_name.strip()} uchun maosh sharti saqlandi")
+            return redirect(f"/salaries/?year={year}&month={month}")
+
+    context = {
+        "title": f"{teacher.full_name.strip()}: maosh sharti",
+        "form": form,
+    }
+    return render(request, "edit.html", context=context)
+
+
+@admin_required
+def pay_salary(request, teacher_id):
+    """Maosh berish: shu oyga bog'langan chiqim yaratiladi"""
+    teacher = get_object_or_404(User, id=teacher_id)
+    year, month, month_label = get_report_period(request)
+    row = next((row for row in get_salary_rows(year, month) if row["teacher"].id == teacher.id), None)
+    if row is None or row["rate"] is None:
+        messages.error(request, "Avval maosh shartini belgilang")
+        return redirect(f"/salaries/?year={year}&month={month}")
+
+    form = SalaryPaymentForm(initial={
+        "amount": row["rest"] if row["rest"] > 0 else None,
+        "description": f"{month_label} {year} uchun maosh",
+    })
+
+    if request.method == "POST":
+        form = SalaryPaymentForm(request.POST)
+
+        if form.is_valid():
+            expense = form.save(commit=False)
+            expense.user = teacher
+            expense.salary_year = year
+            expense.salary_month = month
+            expense.created_by = request.user.full_name.strip()
+            expense.save()
+            messages.success(request, f"{teacher.full_name.strip()}: {month_label} {year} maoshi chiqimlarga yozildi")
+            return redirect(f"/salaries/?year={year}&month={month}")
+
+    context = {
+        "title": f"{teacher.full_name.strip()}: {month_label} {year} maoshi",
+        "form": form,
+    }
+    return render(request, "create.html", context=context)
+
+
+# ---------------------------------------------------------------------------
+# O'zgarishlar tarixi
+# ---------------------------------------------------------------------------
+
+@admin_required
+def history_page(request):
+    search = request.GET.get("search", "").strip()
+    object_type = request.GET.get("type", "")
+    action = request.GET.get("action", "")
+
+    logs = ChangeLog.objects.all()
+    if search:
+        logs = logs.filter(Q(object_name__icontains=search) | Q(user_name__icontains=search))
+    if object_type in ChangeLog.Types.values:
+        logs = logs.filter(object_type=object_type)
+    if action in ChangeLog.Actions.values:
+        logs = logs.filter(action=action)
+
+    page_obj, paginator = paginate_queryset(
+        queryset=logs,
+        page_number=request.GET.get("page"),
+        per_page=20,
+    )
+
+    context = {
+        "page_obj": page_obj,
+        "page_range": paginator.get_elided_page_range(
+            page_obj.number,
+            on_each_side=1,
+            on_ends=1
+        ),
+        "search": search,
+        "types": ChangeLog.Types.choices,
+        "actions": ChangeLog.Actions.choices,
+        "selected_type": object_type,
+        "selected_action": action,
+    }
+    return render(request, "history/list.html", context=context)

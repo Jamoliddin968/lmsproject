@@ -7,5 +7,6 @@ class AppMainConfig(AppConfig):
     verbose_name = 'Boshqaruv'
 
     def ready(self):
-        from . import signals
+        from . import audit, signals
+        audit.connect()
         return super().ready()

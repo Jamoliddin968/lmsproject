@@ -11,6 +11,21 @@ SECRET_KEY = env.str('SECRET_KEY')
 DEBUG = env.bool('DEBUG')
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
 
+# Sayt nginx kabi proksi ortida ishlasa True: HTTPS va mijoz IP manzili proksi sarlavhalaridan olinadi.
+# Proksi bo'lmasa False qolsin, aks holda bu sarlavhalarni istalgan odam soxtalashtira oladi.
+BEHIND_PROXY = env.bool('BEHIND_PROXY', False)
+if BEHIND_PROXY:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Haqiqiy serverda (DEBUG=False) sayt faqat HTTPS orqali ishlaydi
+if not DEBUG:
+    SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', True)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', [])     # masalan: https://eschool.uz
+    # Brauzer shu muddat davomida saytni faqat HTTPS orqali ochadi. HTTPS barqaror ishlagach 31536000 (1 yil) qiling
+    SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', 3600)
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -32,6 +47,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'app_main.audit.AuditMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -110,6 +126,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 AUTH_USER_MODEL = "app_users.User"
+AUTHENTICATION_BACKENDS = ["app_users.lockout.LockoutBackend"]
 
 
 ESKIZ_USERNAME=env.str("ESKIZ_USERNAME", "")

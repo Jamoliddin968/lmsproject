@@ -181,6 +181,10 @@ class Expense(models.Model):
     description = models.TextField(null=True, blank=True)
     created_by  = models.CharField(max_length=100, null=True, blank=True)
 
+    # Faqat ustoz maoshi uchun: maosh qaysi oy uchun berilgani (created — qachon berilgani)
+    salary_year  = models.IntegerField(null=True, blank=True)
+    salary_month = models.CharField(max_length=2, choices=MonthChoices.choices, null=True, blank=True)
+
     @property
     def get_user(self):
         if self.user:
@@ -195,3 +199,122 @@ class Expense(models.Model):
         ordering = ["-created"]
         verbose_name = "Chiqim"
         verbose_name_plural = "Chiqimlar"
+
+
+class Enrollment(models.Model):
+    """
+    Talabaning guruhda o'qigan davri. Student.groups faqat hozirgi tarkibni bildiradi,
+    bu jadval esa tarixni: signallar (signals.py) guruh tarkibi o'zgarganda uni o'zi yangilaydi.
+    """
+
+    id           = models.UUIDField(primary_key=True, unique=True, default=uuid4, editable=False)
+    created      = models.DateTimeField(auto_now_add=True)
+    updated      = models.DateTimeField(auto_now=True)
+
+    student      = models.ForeignKey(to=Student, on_delete=models.CASCADE, related_name="enrollments")
+    group        = models.ForeignKey(to=Group, on_delete=models.CASCADE, related_name="enrollments")
+    joined_at    = models.DateField()
+    left_at      = models.DateField(null=True, blank=True)     # guruhdagi oxirgi kuni; NULL — hozir ham o'qiydi
+    is_estimated = models.BooleanField(default=False)           # tarix yuritilmagan davrdan: sana taxminiy
+
+    def __str__(self):
+        return f"{self.student.full_name.strip()} — {self.group.name}"
+
+    class Meta:
+        ordering = ["-joined_at"]
+        verbose_name = "Guruhdagi davr"
+        verbose_name_plural = "Guruhdagi davrlar"
+
+
+class GroupTerm(models.Model):
+    """
+    Guruhning oylik narxi va ustozi qaysi oydan amal qilishi. O'tgan oylar qarzi va maoshi shu bo'yicha hisoblanadi.
+    Group saqlanganda signal orqali o'zi yoziladi.
+    """
+
+    id      = models.UUIDField(primary_key=True, unique=True, default=uuid4, editable=False)
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    group   = models.ForeignKey(to=Group, on_delete=models.CASCADE, related_name="terms")
+    start   = models.DateField()    # oyning birinchi kuni
+    price   = models.DecimalField(max_digits=12, decimal_places=2)
+    teacher = models.ForeignKey(to=User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    def __str__(self):
+        return f"{self.group.name} — {self.start:%m.%Y} — {self.price}"
+
+    class Meta:
+        ordering = ["start"]
+        verbose_name = "Guruh sharti"
+        verbose_name_plural = "Guruh shartlari"
+        constraints = [
+            models.UniqueConstraint(fields=["group", "start"], name="unique_group_term_per_month"),
+        ]
+
+
+class SalaryRate(models.Model):
+    """Ustoz maoshining turi va miqdori, qaysi oydan amal qilishi bilan"""
+
+    class Kinds(models.TextChoices):
+        PERCENT = "percent", "Guruh tushumidan foiz"
+        FIXED = "fixed", "Belgilangan oylik summa"
+
+    id      = models.UUIDField(primary_key=True, unique=True, default=uuid4, editable=False)
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    teacher = models.ForeignKey(to=User, on_delete=models.CASCADE, related_name="salary_rates")
+    kind    = models.CharField(max_length=10, choices=Kinds.choices)
+    value   = models.DecimalField(max_digits=12, decimal_places=2)
+    start   = models.DateField()    # oyning birinchi kuni
+
+    def __str__(self):
+        return f"{self.teacher.full_name.strip()} — {self.start:%m.%Y}"
+
+    class Meta:
+        ordering = ["start"]
+        verbose_name = "Maosh sharti"
+        verbose_name_plural = "Maosh shartlari"
+        constraints = [
+            models.UniqueConstraint(fields=["teacher", "start"], name="unique_salary_rate_per_month"),
+        ]
+
+
+class ChangeLog(models.Model):
+    """O'zgarishlar tarixi. Obyekt yoki xodim o'chirilsa ham saqlanib qolishi uchun ForeignKey ishlatilmaydi."""
+
+    class Actions(models.TextChoices):
+        CREATE = "create", "Yaratildi"
+        UPDATE = "update", "Tahrirlandi"
+        CANCEL = "cancel", "Bekor qilindi"
+        DELETE = "delete", "O'chirildi"
+
+    class Types(models.TextChoices):
+        PAYMENT = "payment", "To'lov"
+        EXPENSE = "expense", "Chiqim"
+        GROUP = "group", "Guruh"
+        STUDENT = "student", "Talaba"
+        SUBJECT = "subject", "Fan"
+        USER = "user", "Xodim"
+        ENROLLMENT = "enrollment", "Guruh a'zoligi"
+        SALARYRATE = "salaryrate", "Maosh sharti"
+
+    id          = models.UUIDField(primary_key=True, unique=True, default=uuid4, editable=False)
+    created     = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    user_id     = models.UUIDField(null=True, blank=True)
+    user_name   = models.CharField(max_length=160)
+    action      = models.CharField(max_length=10, choices=Actions.choices)
+    object_type = models.CharField(max_length=20, choices=Types.choices)
+    object_id   = models.UUIDField(db_index=True)
+    object_name = models.CharField(max_length=255)
+    changes     = models.JSONField(default=list)    # [{"field", "old", "new"}]
+
+    def __str__(self):
+        return f"{self.get_object_type_display()} — {self.object_name} — {self.get_action_display()}"
+
+    class Meta:
+        ordering = ["-created"]
+        verbose_name = "O'zgarish"
+        verbose_name_plural = "O'zgarishlar tarixi"

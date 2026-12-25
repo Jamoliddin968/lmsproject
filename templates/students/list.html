@@ -37,7 +37,7 @@
         </div>
         {% if messages %}
             {% for message in messages %}
-                <p class="text-sm font-semibold text-green-400">{{ message }}</p>
+                <p class="text-sm font-semibold {% if message.tags == 'error' %}text-red-400{% else %}text-green-400{% endif %}">{{ message }}</p>
             {% endfor %}
         {% endif %}
         <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
@@ -58,7 +58,7 @@
                 <div class="grid grid-cols-[35px_55px_1.5fr_1.3fr_1fr_1.1fr_1.2fr_1.1fr_1fr_75px] gap-x-3 items-center py-3 px-5 border-t border-slate-800 text-sm text-slate-200 hover:bg-slate-800/40 transition">
                     <span class="text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</span>
                     <span class="flex justify-center"><span class="w-9 h-9 rounded-full bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-xs font-bold">AK</span></span>
-                    <span class="truncate">{{ student.full_name }}</span>
+                    <a href="/students/{{ student.id }}/" class="truncate underline hover:no-underline">{{ student.full_name }}</a>
                     <span class="truncate text-slate-300">{{ student.email }}</span>
                     <span class="whitespace-nowrap">{{ student.phone_number }}</span>
                     <span class="truncate text-slate-300">{{ student.address }}</span>

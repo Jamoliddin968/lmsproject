@@ -17,7 +17,12 @@ The virtualenv is `.venv` (Python 3.12, Windows). Run from the project root:
 .venv\Scripts\python.exe manage.py createsuperuser   # login is the phone number
 ```
 
-There are no tests and no linter configured. If tests are added, run a single one with `manage.py test app_main.tests.ClassName.test_name`.
+Tests are in `app_main/tests.py` and `app_users/tests.py`; no linter is configured.
+
+```powershell
+.venv\Scripts\python.exe manage.py test
+.venv\Scripts\python.exe manage.py test app_main.tests.SalaryTests.test_rate_change_and_payment
+```
 
 `db.sqlite3` is the working database and is not tracked by git (nor are its backups or `media/`), so changes to it cannot be reverted; before data-changing migrations it has been copied to `db.sqlite3.backup-<date>`.
 
@@ -25,7 +30,9 @@ There are no tests and no linter configured. If tests are added, run a single on
 
 ## Configuration
 
-Settings are read from `.env` with `environs`; `SECRET_KEY`, `DEBUG` and `ALLOWED_HOSTS` are required. `DEBUG` also selects the database: SQLite when true, MySQL (`DB_*` variables) when false. No MySQL driver is in `requirements.txt`.
+Settings are read from `.env` with `environs`; `SECRET_KEY`, `DEBUG` and `ALLOWED_HOSTS` are required. `DEBUG` also selects the database: SQLite when true, MySQL (`DB_*` variables) when false. Django 6.1 needs MySQL 8.4 or later.
+
+With `DEBUG=False` the site is HTTPS-only (redirect, secure cookies, HSTS). Optional variables: `BEHIND_PROXY` (trust `X-Forwarded-Proto` / `X-Forwarded-For`; only behind a proxy that sets them), `CSRF_TRUSTED_ORIGINS`, `SECURE_HSTS_SECONDS`, `SECURE_SSL_REDIRECT`. Django does not serve static or media files in that mode; the web server must.
 
 ## Architecture
 
@@ -45,7 +52,23 @@ Superadmin, admin and teacher. Every view needs either `@admin_required` or `@lo
 - Payments are never deleted, only marked `is_cancelled`. `Payment.objects` returns active payments only; use `Payment.all_objects` when cancelled ones matter (history, signals).
 - A payment's `year` / `month` is the period being paid for, not when it was entered (`created`). `month` is a string, `"1"` to `"12"` (`MonthChoices`). Expenses have no period and are reported by `created`.
 - Several partial payments per month are allowed. `PaymentForm.clean()` checks that the student belongs to the group and that the monthly total does not exceed `group.price`.
-- Debt is computed per (student, group) membership by `get_membership_debts()`; overpayment in one membership never offsets another. Reuse it rather than recalculating. The date a student joined a group is not stored, so expected totals and debts for past months reflect current membership and prices.
+- Debt is computed per (student, group) membership by `get_membership_debts()`; overpayment in one membership never offsets another. Reuse it rather than recalculating.
+
+### Monthly history
+
+Anything calculated for a given month must use history, not current values:
+
+- `Enrollment` holds the periods a student studied in a group; `Student.groups` is only the current membership. An `m2m_changed` signal keeps them in step, so change membership through the M2M. A month with at least one enrolled day is charged in full. Rows with `is_estimated=True` were backfilled by migration 0012 with approximate join dates.
+- `GroupTerm` holds a group's price and teacher from a given month, written by a `post_save` signal on `Group`. `Group.price` / `Group.teacher` are the latest values and may only take effect next month: use `get_group_price()`, `get_group_terms()` or `get_membership_prices()`.
+- `SalaryRate` holds a teacher's percent or fixed salary from a given month. `get_salary_rows()` takes the percent of active payments for that month in the groups the teacher had then. Paying a salary creates an `Expense` with `salary_year` / `salary_month`; no other salary record exists.
+
+### Change log
+
+`app_main/audit.py` writes `ChangeLog` rows through signals for the models in `AUDITED_MODELS`; `AuditMiddleware` supplies the user. `queryset.update()` and `bulk_create()` bypass it. A new audited model also needs an entry in `ChangeLog.Types`.
+
+### Login lockout
+
+`app_users/lockout.py` is the authentication backend, so it covers both `/users/login/` and `/admin/login/`: 5 failures per phone and IP, or 20 per IP, lock for 15 minutes.
 
 ### Preserving history on delete
 

@@ -21,7 +21,7 @@
 					<h2 class="text-lg font-bold tracking-tight">eSchool</h2>
 				</div>
 
-				<div class="flex-1 flex flex-col gap-1 p-3">
+				<div class="flex-1 flex flex-col gap-1 p-3 overflow-y-auto">
 					{% if is_admin %}
 					<a href="/" class="{% if request.path == '/' %}!bg-indigo-600 !text-white{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white active:scale-[0.98] transition">
 						<span class="material-icons !text-xl">dashboard</span>
@@ -53,6 +53,14 @@
 						<span class="material-icons !text-xl">trending_down</span>
 						<span>Xarajatlar</span>
 					</a>
+					<a href="/salaries/" class="{% if request.path == '/salaries/' %}!bg-indigo-600 !text-white{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white active:scale-[0.98] transition">
+						<span class="material-icons !text-xl">account_balance_wallet</span>
+						<span>Maoshlar</span>
+					</a>
+					<a href="/history/" class="{% if request.path == '/history/' %}!bg-indigo-600 !text-white{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white active:scale-[0.98] transition">
+						<span class="material-icons !text-xl">history</span>
+						<span>O'zgarishlar tarixi</span>
+					</a>
 					{% endif %}
 
 					<!-- Tizimga kirgan foydalanuvchi va uning roli -->
@@ -63,6 +71,10 @@
 							<span class="text-xs text-slate-400">{{ request.user.get_role_display }}</span>
 						</div>
 					</div>
+					<a href="/users/password/" class="{% if request.path == '/users/password/' %}!bg-indigo-600 !text-white{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white active:scale-[0.98] transition">
+						<span class="material-icons !text-xl">lock_reset</span>
+						<span>Parolni almashtirish</span>
+					</a>
 					<a href="/users/logout/" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 active:scale-[0.98] transition">
 						<span class="material-icons !text-xl">logout</span>
 						<span>Chiqish</span>

@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %} O'zgarishlar tarixi {% endblock title %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 p-6 w-full">
+        <form method="get" action="" class="flex items-center gap-2 w-full max-w-4xl">
+            <input value="{{ search }}" name="search" type="search" placeholder="Obyekt yoki xodim nomi" class="flex-1 bg-slate-900 text-white border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:border-indigo-500 placeholder:text-slate-500">
+            <select name="type" class="bg-slate-900 text-white border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:border-indigo-500">
+                <option value="">Barcha bo'limlar</option>
+                {% for value, label in types %}<option value="{{ value }}" {% if value == selected_type %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <select name="action" class="bg-slate-900 text-white border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:border-indigo-500">
+                <option value="">Barcha amallar</option>
+                {% for value, label in actions %}<option value="{{ value }}" {% if value == selected_action %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="py-2 px-4 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg transition cursor-pointer">Filtrlash</button>
+        </form>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="grid grid-cols-[130px_1.2fr_110px_110px_1.5fr_2.5fr] items-center gap-x-3 py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400 font-semibold">
+                <span>Vaqt</span><span>Kim</span><span>Bo'lim</span><span>Amal</span><span>Obyekt</span><span>O'zgarishlar</span>
+            </div>
+            {% for log in page_obj %}
+                <div class="grid grid-cols-[130px_1.2fr_110px_110px_1.5fr_2.5fr] items-center gap-x-3 py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition text-sm">
+                    <span class="text-slate-400">{{ log.created|date:"d.m.Y H:i" }}</span>
+                    <span>{{ log.user_name }}</span>
+                    <span class="text-slate-300">{{ log.get_object_type_display }}</span>
+                    <span class="{% if log.action == 'create' %}text-green-400{% elif log.action == 'update' %}text-amber-300{% else %}text-red-400{% endif %}">{{ log.get_action_display }}</span>
+                    <span class="break-words min-w-0">{{ log.object_name }}</span>
+                    <span class="flex flex-col gap-0.5 break-words min-w-0">
+                        {% for change in log.changes %}
+                            <span><span class="text-slate-400">{{ change.field }}:</span> {% if change.old %}<span class="text-red-300">{{ change.old }}</span>{% endif %}{% if change.old and change.new %} → {% endif %}{% if change.new %}<span class="text-green-300">{{ change.new }}</span>{% elif log.action == 'update' %} → <span class="text-slate-500">bo'sh</span>{% endif %}</span>
+                        {% endfor %}
+                    </span>
+                </div>
+            {% empty %}
+                <div class="py-8 border-t border-slate-800 text-center text-slate-500 text-sm">Yozuvlar yo'q</div>
+            {% endfor %}
+            {% include 'components/_pagination.html' with page_obj=page_obj page_range=page_range %}
+        </div>
+    </div>
+{% endblock content %}

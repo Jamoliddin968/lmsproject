@@ -36,9 +36,17 @@ urlpatterns = [
     
     path('students/', views.students_page),
     path('students/debtors/export/', views.export_debtors),
+    path('students/<uuid:student_id>/', views.student_detail),
+    path('edit-enrollment/<uuid:enrollment_id>/', views.edit_enrollment),
     path('add-student/', views.add_student),
     path('edit-student/<uuid:student_id>/', views.edit_student),
     path('delete-student/<uuid:student_id>/', views.delete_student),
+
+    path('salaries/', views.salaries_page),
+    path('salaries/<uuid:teacher_id>/rate/', views.set_salary_rate),
+    path('salaries/<uuid:teacher_id>/pay/', views.pay_salary),
+
+    path('history/', views.history_page),
 
     path('employees/', views.employees_page),
     path('employees/<uuid:employee_id>/', views.employee_detail),

@@ -1,17 +1,23 @@
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from django import forms
+from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.forms import ModelForm
+from django.utils import timezone
 
-from app_main.models import Group, Payment, Subject, Expense, Student, User
+from app_main.enums import MonthChoices
+from app_main.models import Enrollment, Group, Payment, Subject, Expense, SalaryRate, Student, User
 from app_main.permissions import is_superadmin
+from app_main.utils import get_group_price
 from app_users.enums import UserRoles
 
 
-class BaseForm(ModelForm):
+class StyledFormMixin:
+    """Barcha maydonlarga umumiy Tailwind ko'rinishini beradi"""
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
@@ -19,10 +25,40 @@ class BaseForm(ModelForm):
             field.widget.attrs.update({"class": "w-full bg-slate-950 text-white placeholder:text-slate-500 border border-slate-700 rounded-lg py-2.5 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 transition"})
 
 
+class BaseForm(StyledFormMixin, ModelForm):
+    pass
+
+
 class GroupForm(BaseForm):
+    term_from = forms.ChoiceField(
+        label="Yangi narx/ustoz qaysi oydan",
+        choices=[("current", "Joriy oydan"), ("next", "Keyingi oydan")],
+        required=False,
+        help_text="Faqat narx yoki ustoz o'zgarsa ahamiyatga ega: oldingi oylar qarzi va maoshi eski shartda qoladi",
+    )
+
     class Meta:
         model = Group
         fields = ["name", "subject", "teacher", "price"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance._state.adding:
+            del self.fields["term_from"]
+
+    def clean_price(self):
+        price = self.cleaned_data["price"]
+        if price < 0:
+            raise ValidationError("Narx manfiy bo'lishi mumkin emas")
+        return price
+
+    def save(self, commit=True):
+        # track_group_terms signali shu sanadan boshlab yangi shart yozadi
+        start = timezone.localdate().replace(day=1)
+        if self.cleaned_data.get("term_from") == "next":
+            start = (start + timedelta(days=32)).replace(day=1)
+        self.instance._term_start = start
+        return super().save(commit)
 
 
 def format_sum(value):
@@ -71,9 +107,10 @@ class PaymentForm(BaseForm):
         if not (student and group and year and month and amount):
             return cleaned
 
-        # Yangi to'lovda (yoki talaba/guruh almashtirilganda) talaba shu guruhda o'qishi shart
-        if (self.is_new or {"student", "group"} & set(self.changed_data)) and not student.groups.filter(id=group.id).exists():
-            self.add_error("group", f"{student.full_name.strip()} \"{group.name}\" guruhida o'qimaydi")
+        # Yangi to'lovda (yoki talaba/guruh almashtirilganda) talaba shu guruhda o'qiyotgan yoki o'qigan bo'lishi shart
+        # (guruhdan chiqqan talaba ham eski qarzini to'lay oladi)
+        if (self.is_new or {"student", "group"} & set(self.changed_data)) and not student.enrollments.filter(group=group).exists():
+            self.add_error("group", f"{student.full_name.strip()} \"{group.name}\" guruhida o'qimagan")
             return cleaned
 
         # Oylik jami to'lov guruh narxidan oshmasligi kerak (bo'lib to'lovlar hisobga olinadi,
@@ -83,7 +120,8 @@ class PaymentForm(BaseForm):
             .exclude(pk=self.instance.pk)
             .aggregate(total=Sum("amount"))["total"] or 0
         )
-        rest = group.price - already
+        price = get_group_price(group, year, month)     # to'lov qilinayotgan oydagi narx
+        rest = price - already
         if amount > rest:
             month_label = dict(self.fields["month"].choices).get(month, month)
             if rest <= 0:
@@ -91,7 +129,7 @@ class PaymentForm(BaseForm):
             else:
                 message = (
                     f"Ortiqcha to'lov: {month_label} {year} uchun allaqachon {format_sum(already)} so'm to'langan, "
-                    f"qolgan summa {format_sum(rest)} so'm (guruh narxi {format_sum(group.price)} so'm)."
+                    f"qolgan summa {format_sum(rest)} so'm (guruh narxi {format_sum(price)} so'm)."
                 )
             self.add_error("amount", message)
 
@@ -185,3 +223,101 @@ class EmployeeForm(BaseForm):
         if commit:
             user.save()
         return user
+
+
+class EnrollmentForm(BaseForm):
+    """Guruhga qo'shilgan/chiqqan sanani tuzatish. Hozir o'qiyotgan talabada chiqqan sana kiritilmaydi."""
+
+    class Meta:
+        model = Enrollment
+        fields = ["joined_at", "left_at"]
+        labels = {"joined_at": "Qo'shilgan sana", "left_at": "Guruhdagi oxirgi kuni"}
+        widgets = {
+            "joined_at": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "left_at": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] += " [color-scheme:dark]"
+        if self.instance.left_at is None:
+            del self.fields["left_at"]
+        else:
+            self.fields["left_at"].required = True
+            self.fields["left_at"].help_text = "Shu oy ham to'lov hisobiga kiradi"
+
+    def clean(self):
+        cleaned = super().clean()
+        joined_at = cleaned.get("joined_at")
+        left_at = cleaned.get("left_at")
+        today = timezone.localdate()
+
+        if joined_at and joined_at > today:
+            self.add_error("joined_at", "Sana kelajakda bo'lishi mumkin emas")
+        if joined_at and joined_at.year < 2000:
+            self.add_error("joined_at", "Yil noto'g'ri")
+        if left_at and left_at > today:
+            self.add_error("left_at", "Sana kelajakda bo'lishi mumkin emas")
+        if joined_at and left_at and left_at < joined_at:
+            self.add_error("left_at", "Chiqqan sana qo'shilgan sanadan oldin bo'lishi mumkin emas")
+
+        if not self.errors:
+            overlaps = Enrollment.objects.filter(student=self.instance.student, group=self.instance.group).exclude(pk=self.instance.pk)
+            overlaps = overlaps.filter(Q(left_at__isnull=True) | Q(left_at__gte=joined_at))
+            if left_at:
+                overlaps = overlaps.filter(joined_at__lte=left_at)
+            if overlaps.exists():
+                self.add_error("joined_at", "Bu davr talabaning shu guruhdagi boshqa davri bilan ustma-ust tushadi")
+        return cleaned
+
+    def save(self, commit=True):
+        self.instance.is_estimated = False
+        return super().save(commit)
+
+
+class SalaryRateForm(StyledFormMixin, forms.Form):
+    kind = forms.ChoiceField(label="Maosh turi", choices=SalaryRate.Kinds.choices)
+    value = forms.DecimalField(label="Foiz yoki summa (so'm)", min_value=0, max_digits=12, decimal_places=2)
+    month = forms.ChoiceField(label="Qaysi oydan", choices=MonthChoices.choices)
+    year = forms.TypedChoiceField(label="Yil", coerce=int)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        current = timezone.localdate().year
+        self.fields["year"].choices = [(y, y) for y in (current - 1, current, current + 1)]
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("kind") == SalaryRate.Kinds.PERCENT and (cleaned.get("value") or 0) > 100:
+            self.add_error("value", "Foiz 100 dan oshmasligi kerak")
+        return cleaned
+
+    def save(self, teacher):
+        data = self.cleaned_data
+        rate, _ = SalaryRate.objects.update_or_create(
+            teacher=teacher, start=date(data["year"], int(data["month"]), 1),
+            defaults={"kind": data["kind"], "value": data["value"]},
+        )
+        return rate
+
+
+class SalaryPaymentForm(ExpenseForm):
+    class Meta(ExpenseForm.Meta):
+        fields = ["amount", "description"]
+        labels = {"amount": "Beriladigan summa", "description": "Izoh"}
+
+
+class OwnPasswordForm(StyledFormMixin, PasswordChangeForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = "Hozirgi parol"
+        self.fields["new_password1"].label = "Yangi parol"
+        self.fields["new_password1"].help_text = "Kamida 8 ta belgi, faqat raqamlardan iborat bo'lmasin"
+        self.fields["new_password2"].label = "Yangi parolni tasdiqlang"
+        self.fields["new_password2"].help_text = ""
+        self.error_messages = {
+            **self.error_messages,
+            "password_incorrect": "Hozirgi parol noto'g'ri",
+            "password_mismatch": "Parollar bir-biriga mos emas",
+        }
