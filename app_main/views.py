@@ -110,7 +110,7 @@ def dashboard(request):
 @admin_required
 def subjects_page(request):
     search = request.GET.get('search', '')
-    subjects = Subject.objects.filter(name__icontains=search)
+    subjects = Subject.objects.filter(name__icontains=search).annotate(groups_count=Count("group")).order_by("name")
 
     page_obj, paginator = paginate_queryset(
         queryset=subjects,

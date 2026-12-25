@@ -23,7 +23,7 @@
             <div class="grid grid-cols-12 items-center py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
                 <span class="col-span-1 font-semibold">#</span>
                 <span class="col-span-6 font-semibold text-start">Fan nomi</span>
-                <span class="col-span-3 font-semibold text-start">Yaratilgan sanasi</span>
+                <span class="col-span-3 font-semibold text-start">Guruhlar soni</span>
                 <span class="col-span-2 font-semibold text-end">Amallar</span>
             </div>
 
@@ -31,7 +31,7 @@
                 <div class="grid grid-cols-12 items-center py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
                     <span class="col-span-1 text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</span>
                     <span class="col-span-6">{{ subject.name }}</span>
-                    <span class="col-span-3 text-slate-400">{{ subject.created|date:"d.m.Y" }}</span>
+                    <span class="col-span-3 text-slate-400">{% if subject.groups_count %}{{ subject.groups_count }} ta{% else %}-{% endif %}</span>
                     <span class="col-span-2 flex items-center gap-1 justify-end">
                         <a href="/edit-subject/{{ subject.id }}/">
                             <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 cursor-pointer transition">edit</span>

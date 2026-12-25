@@ -252,6 +252,12 @@ class ChangeLogTests(BaseCase):
 
 
 class PageTests(BaseCase):
+    def test_subjects_show_group_count(self):
+        Group.objects.create(name="G2", subject=self.subject, teacher=self.teacher2)
+        Subject.objects.create(name="Bo'sh fan")
+        counts = {subject.name: subject.groups_count for subject in self.client.get("/subjects/").context["page_obj"]}
+        self.assertEqual(counts, {"Fan": 2, "Bo'sh fan": 0})
+
     def test_expenses_by_month(self):
         old = Expense.objects.create(user=self.teacher, amount=111)
         Expense.objects.filter(pk=old.pk).update(created=timezone.now().replace(day=15) - timedelta(days=31))
