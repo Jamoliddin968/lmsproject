@@ -18,7 +18,7 @@ from app_main.forms import (
 from app_main.utils import (
     paginate_queryset, get_membership_debts, get_student_debts, get_next_url,
     get_month_attendance, get_consecutive_absentees, get_membership_prices, get_group_price,
-    get_student_billing, get_salary_rows, month_start, month_end, month_datetime_range,
+    get_student_billing, get_old_debts, get_salary_rows, month_start, month_end, month_datetime_range,
 )
 from app_main.permissions import admin_required, is_admin, is_superadmin, visible_groups, LOGIN_URL, TEACHER_HOME
 from app_main import excel
@@ -58,7 +58,9 @@ def dashboard(request):
     paid_count = sum(1 for debt in membership_debts.values() if debt == 0)
     unpaid_count = len(membership_debts) - paid_count
     debt_total = int(sum(membership_debts.values()))
-    debtors_count = len({student_id for (student_id, _), debt in membership_debts.items() if debt > 0})
+    old_debts = get_old_debts(year, month)     # o'tgan oylardan qolgan qarz (chiqib ketganlar bilan)
+    old_debtors = {student_id for student_id, _ in old_debts}
+    debtors_count = len(old_debtors | {student_id for (student_id, _), debt in membership_debts.items() if debt > 0})
 
     # Davomat: bugun kelmaganlar va oxirgi 3 darsga ketma-ket kelmaganlar
     today = timezone.localdate()
@@ -90,6 +92,8 @@ def dashboard(request):
         "unpaid_count": unpaid_count,
         "debt": debt_total,
         "debtors_count": debtors_count,
+        "old_debt": int(sum(old_debts.values())),
+        "old_debtors_count": len(old_debtors),
         "report_months": MonthChoices.choices,
         "report_month": str(month),
         "report_years": [year - 1, year, year + 1],
@@ -308,12 +312,21 @@ def group_detail(request, group_id):
 
     debtors = [student for student in students if student.debt > 0]
 
-    # Shu oy guruhdan chiqib ketgan, lekin shu oy uchun qarzi qolganlar
+    # O'tgan oylardan shu guruhga qolgan qarz
+    old_debts = {student_id: debt for (student_id, _), debt in get_old_debts(year, month, group=group).items()}
+    for student in students:
+        student.old_debt = old_debts.get(student.id, 0)
+    old_debtors = [student for student in students if student.old_debt > 0]
+
+    # Guruhdan chiqib ketgan, lekin (shu oy yoki o'tgan oylar uchun) qarzi qolganlar
     member_ids = {student.id for student in students}
     left_debts = {
         student_id: debt for (student_id, debt_group_id), debt in get_membership_debts(year, month).items()
         if debt_group_id == group.id and debt > 0 and student_id not in member_ids
     }
+    for student_id, debt in old_debts.items():
+        if student_id not in member_ids:
+            left_debts[student_id] = left_debts.get(student_id, 0) + debt
     left_debtors = list(Student.objects.filter(id__in=left_debts))
     for student in left_debtors:
         student.debt = left_debts[student.id]
@@ -336,6 +349,8 @@ def group_detail(request, group_id):
         "month_name": MonthChoices(str(month)).label,
         "debtors_count": len(debtors),
         "debt_total": sum(student.debt for student in debtors),
+        "old_debtors_count": len(old_debtors),
+        "old_debt_total": sum(student.old_debt for student in old_debtors),
         "today_lesson": group.lessons.filter(date=timezone.localdate()).first(),
     }
     return render(request, "groups/detail.html", context=context)
@@ -840,9 +855,14 @@ def students_page(request):
     # Joriy oy bo'yicha qarzdorlik: {student_id: qarz}, faqat qarzi borlar
     now = datetime.now()
     debts = get_student_debts(now.year, now.month)
+    # O'tgan oylardan qolgan qarz: {student_id: barcha guruhlari bo'yicha jami}
+    old_debts = {}
+    for (student_id, _), debt in get_old_debts(now.year, now.month).items():
+        old_debts[student_id] = old_debts.get(student_id, 0) + debt
+    debtor_ids = debts.keys() | old_debts.keys()
 
     if only_debtors:
-        students = students.filter(id__in=debts.keys())
+        students = students.filter(id__in=debtor_ids)
 
     page_obj, paginator = paginate_queryset(
         queryset=students,
@@ -854,6 +874,7 @@ def students_page(request):
     page_obj.object_list = list(page_obj.object_list)
     for student in page_obj.object_list:
         student.debt = debts.get(student.id, 0)
+        student.old_debt = old_debts.get(student.id, 0)
 
     context = {
         "page_obj": page_obj,
@@ -864,7 +885,7 @@ def students_page(request):
         ),
         "search": search,
         "only_debtors": only_debtors,
-        "debtors_count": len(debts),
+        "debtors_count": len(debtor_ids),
         "month_name": MonthChoices(str(now.month)).label,
     }
     return render(request, "students/list.html", context=context)
@@ -1104,16 +1125,29 @@ def get_membership_rows(year, month):
 
 @admin_required
 def export_debtors(request):
-    """Qarzdorlar ro'yxati (talaba - guruh kesimida) Excel faylda"""
+    """Qarzdorlar ro'yxati (talaba - guruh kesimida) Excel faylda: tanlangan oy qarzi va undan oldingi oylar qarzi"""
     year, month, month_label = get_report_period(request)
-    rows = [r for r in get_membership_rows(year, month) if r["debt"] > 0]
+    old_debts = get_old_debts(year, month)
+
+    rows = []
+    for r in get_membership_rows(year, month):
+        r["old_debt"] = old_debts.pop((r["student"].id, r["group"].id), 0)
+        if r["debt"] > 0 or r["old_debt"] > 0:
+            rows.append(r)
+
+    # Qolganlari shu oyda guruhda o'qimagan (chiqib ketgan), lekin eski qarzi bor
+    students = Student.objects.in_bulk([student_id for student_id, _ in old_debts])
+    groups = Group.objects.select_related("teacher").in_bulk([group_id for _, group_id in old_debts])
+    for (student_id, group_id), debt in old_debts.items():
+        rows.append({"student": students[student_id], "group": groups[group_id], "price": "-", "paid": 0, "debt": 0, "old_debt": debt})
+    rows.sort(key=lambda r: (r["student"].last_name, r["student"].first_name, r["group"].name))
 
     wb, ws = excel.new_workbook()
     ws.title = "Qarzdorlar"
     excel.add_table(
         ws,
         title=f"Qarzdorlar ro'yxati — {month_label} {year}",
-        headers=["№", "F.I.Sh", "Telefon", "Guruh", "Ustoz", "Guruh narxi", "To'langan", "Qarz"],
+        headers=["№", "F.I.Sh", "Telefon", "Guruh", "Ustoz", "Guruh narxi", "To'langan", f"Qarz ({month_label})", "Eski qarz", "Jami qarz"],
         rows=[
             (
                 index,
@@ -1124,11 +1158,13 @@ def export_debtors(request):
                 r["price"],
                 r["paid"],
                 r["debt"],
+                r["old_debt"],
+                r["debt"] + r["old_debt"],
             )
             for index, r in enumerate(rows, start=1)
         ],
-        money_columns=(5, 6, 7),
-        total_columns=(6, 7),
+        money_columns=(5, 6, 7, 8, 9),
+        total_columns=(6, 7, 8, 9),
     )
     return excel.xlsx_response(wb, f"qarzdorlar_{year}-{int(month):02d}.xlsx")
 

@@ -52,7 +52,7 @@ Superadmin, admin and teacher. Every view needs either `@admin_required` or `@lo
 - Payments are never deleted, only marked `is_cancelled`. `Payment.objects` returns active payments only; use `Payment.all_objects` when cancelled ones matter (history, signals).
 - A payment's `year` / `month` is the period being paid for, not when it was entered (`created`). `month` is a string, `"1"` to `"12"` (`MonthChoices`). Expenses have no period and are reported by `created`.
 - Several partial payments per month are allowed. `PaymentForm.clean()` checks that the student belongs to the group and that the monthly total does not exceed `group.price`.
-- Debt is computed per (student, group) membership by `get_membership_debts()`; overpayment in one membership never offsets another. Reuse it rather than recalculating.
+- Debt is computed per (student, group) membership by `get_membership_debts()`; overpayment in one membership never offsets another. Reuse it rather than recalculating. Months never carry over into each other: unpaid earlier months come from `get_old_debts()` and are shown separately as "Eski qarz".
 
 ### Monthly history
 

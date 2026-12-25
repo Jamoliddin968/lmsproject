@@ -121,35 +121,35 @@ def get_membership_debts(year, month):
     }
 
 
-def get_student_billing(student):
+def get_billing_rows(enrollments, payments):
     """
-    Talabaning o'qigan har bir oyi bo'yicha hisob (yangi oydan eskisiga):
-    [{"year", "month", "month_label", "group", "price", "paid", "debt", "is_estimated"}]
+    Berilgan davrlarning o'qilgan har bir oyi (joriy oygacha) bo'yicha hisob:
+    [{"student_id", "year", "month", "month_label", "group", "price", "paid", "debt", "is_estimated"}]
     """
     from app_main.enums import MonthChoices
-    from app_main.models import Payment
 
     paid = {
-        (group_id, year, int(month)): total
-        for group_id, year, month, total in (
-            Payment.objects.filter(student=student, group__isnull=False)
-            .values("group", "year", "month").annotate(total=Sum("amount"))
-            .values_list("group", "year", "month", "total")
+        (student_id, group_id, year, int(month)): total
+        for student_id, group_id, year, month, total in (
+            payments.filter(student__isnull=False, group__isnull=False)
+            .values("student", "group", "year", "month").annotate(total=Sum("amount"))
+            .values_list("student", "group", "year", "month", "total")
         )
     }
 
     today = timezone.localdate()
     rows = {}
-    for enrollment in student.enrollments.select_related("group").prefetch_related("group__terms"):
+    for enrollment in enrollments.select_related("group").prefetch_related("group__terms"):
         terms = sorted(enrollment.group.terms.all(), key=lambda term: term.start)
         current = enrollment.joined_at.replace(day=1)
         last = min(enrollment.left_at or today, today)
         while current <= last:
-            key = (enrollment.group_id, current.year, current.month)
+            key = (enrollment.student_id, enrollment.group_id, current.year, current.month)
             term = term_at(terms, current)
             price = term.price if term else enrollment.group.price
             total = paid.get(key, Decimal(0))
             rows[key] = {
+                "student_id": enrollment.student_id,
                 "year": current.year,
                 "month": current.month,
                 "month_label": MonthChoices(str(current.month)).label,
@@ -160,7 +160,34 @@ def get_student_billing(student):
                 "is_estimated": enrollment.is_estimated,
             }
             current = (current + timedelta(days=32)).replace(day=1)
-    return sorted(rows.values(), key=lambda row: (-row["year"], -row["month"], row["group"].name))
+    return list(rows.values())
+
+
+def get_student_billing(student):
+    """Bitta talabaning oyma-oy hisobi, yangi oydan eskisiga (qatorlar: get_billing_rows)"""
+    from app_main.models import Payment
+
+    rows = get_billing_rows(student.enrollments.all(), Payment.objects.filter(student=student))
+    return sorted(rows, key=lambda row: (-row["year"], -row["month"], row["group"].name))
+
+
+def get_old_debts(year, month, group=None):
+    """
+    Berilgan oydan OLDINGI oylardan qolgan qarz: {(student_id, group_id): jami eski qarz}, faqat qarzi borlar.
+    Guruhdan chiqib ketgan talabalar ham kiradi.
+    """
+    from app_main.models import Enrollment, Payment
+
+    enrollments, payments = Enrollment.objects.all(), Payment.objects.all()
+    if group is not None:
+        enrollments, payments = enrollments.filter(group=group), payments.filter(group=group)
+
+    debts = {}
+    for row in get_billing_rows(enrollments, payments):
+        if row["debt"] > 0 and (row["year"], row["month"]) < (int(year), int(month)):
+            key = (row["student_id"], row["group"].id)
+            debts[key] = debts.get(key, Decimal(0)) + row["debt"]
+    return debts
 
 
 def get_salary_rows(year, month):

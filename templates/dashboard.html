@@ -101,6 +101,13 @@
                         </span>
                         <span class="text-white font-medium">{{ debt|intcomma }} so'm</span>
                     </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2 text-slate-300" title="O'tgan oylar uchun to'lanmagan summa: {{ old_debtors_count }} ta talaba, guruhdan chiqqanlar ham kiradi">
+                            <span class="material-icons !text-xl text-amber-400">history</span>
+                            Eski qarz (o'tgan oylar)
+                        </span>
+                        <span class="text-amber-300 font-medium">{{ old_debt|intcomma }} so'm</span>
+                    </div>
                     <a href="/students/?debt=1" class="flex items-center justify-between mt-1 py-2 px-3 rounded-lg bg-red-500/10 text-red-300 hover:bg-red-500/20 transition">
                         <span class="flex items-center gap-2">
                             <span class="material-icons !text-xl">groups</span>

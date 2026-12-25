@@ -71,6 +71,9 @@
                         {% else %}
                             <span class="text-green-400 font-medium">Qarzdor yo'q</span>
                         {% endif %}
+                        {% if old_debtors_count %}
+                            <span class="text-xs text-amber-300">Eski qarz: {{ old_debtors_count }} ta · {{ old_debt_total|floatformat:0|intcomma }} so'm</span>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -113,9 +116,9 @@
             {% endif %}
 
             {% if is_admin and left_debtors %}
-                <!-- Shu oy guruhdan chiqqan, lekin qarzi qolganlar -->
+                <!-- Guruhdan chiqqan, lekin shu oy yoki o'tgan oylar uchun qarzi qolganlar -->
                 <div class="flex flex-wrap items-center gap-2 text-sm text-slate-400">
-                    {{ month_name }} oyida chiqib, qarzi qolganlar:
+                    Guruhdan chiqib, qarzi qolganlar:
                     {% for student in left_debtors %}
                         <a href="/students/{{ student.id }}/" class="px-2 py-0.5 rounded-md bg-red-500/15 text-red-300 hover:bg-red-500/25 transition">{{ student.full_name }} — {{ student.debt|floatformat:0|intcomma }} so'm</a>
                     {% endfor %}
@@ -156,6 +159,9 @@
                             <span>{{ student.paid|floatformat:0|intcomma }} / {{ price|floatformat:0|intcomma }}</span>
                             {% if student.debt %}
                                 <span class="text-xs text-red-400/80">Qarz: {{ student.debt|floatformat:0|intcomma }}</span>
+                            {% endif %}
+                            {% if student.old_debt %}
+                                <span class="text-xs text-amber-300" title="O'tgan oylar uchun to'lanmagan summa">Eski qarz: {{ student.old_debt|floatformat:0|intcomma }}</span>
                             {% endif %}
                         </span>
                         <span class="col-span-2 flex items-center gap-1 justify-end">

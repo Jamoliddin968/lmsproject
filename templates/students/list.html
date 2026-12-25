@@ -69,13 +69,16 @@
                             <span class="text-slate-500">-</span>
                         {% endfor %}
                     </span>
-                    <span class="text-center">
+                    <span class="flex flex-col items-center gap-1">
                         {% if student.debt %}
                             <span class="px-2 py-0.5 rounded-md bg-red-500/15 text-red-400 text-xs font-medium whitespace-nowrap">{{ student.debt|floatformat:0|intcomma }} so'm</span>
                         {% elif student.groups.all %}
                             <span class="px-2 py-0.5 rounded-md bg-green-500/15 text-green-400 text-xs">To'langan</span>
-                        {% else %}
+                        {% elif not student.old_debt %}
                             <span class="text-slate-500">-</span>
+                        {% endif %}
+                        {% if student.old_debt %}
+                            <a href="/students/{{ student.id }}/" title="O'tgan oylar uchun to'lanmagan summa" class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-xs whitespace-nowrap hover:bg-amber-500/25 transition">Eski qarz: {{ student.old_debt|floatformat:0|intcomma }}</a>
                         {% endif %}
                     </span>
                     <span class="text-center text-xs text-slate-300">{{ student.created|date:"d.m.Y H:i" }}</span>

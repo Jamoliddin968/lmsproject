@@ -1,11 +1,13 @@
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
+from io import BytesIO
 
 from django.test import TestCase
 from django.utils import timezone
+from openpyxl import load_workbook
 
 from app_main.models import ChangeLog, Enrollment, Expense, Group, GroupTerm, Payment, SalaryRate, Student, Subject
-from app_main.utils import get_group_price, get_membership_debts, get_salary_rows, get_student_billing
+from app_main.utils import get_group_price, get_membership_debts, get_old_debts, get_salary_rows, get_student_billing
 from app_users.enums import UserRoles
 from app_users.models import User
 
@@ -92,6 +94,48 @@ class EnrollmentTests(BaseCase):
         self.assertEqual(self.client.post(url, {"joined_at": self.prev2}).status_code, 302)
         enrollment.refresh_from_db()
         self.assertEqual((enrollment.joined_at, enrollment.is_estimated), (self.prev2, False))
+
+
+class OldDebtTests(BaseCase):
+    def old(self):
+        return get_old_debts(self.this.year, self.this.month)
+
+    def excel_rows(self):
+        sheet = load_workbook(BytesIO(self.client.get("/students/debtors/export/").content)).active
+        return [row for row in sheet.iter_rows(min_row=4, values_only=True) if isinstance(row[0], int)]
+
+    def test_shown_everywhere_when_current_month_is_paid(self):
+        self.enroll(self.prev2)
+        self.pay(self.prev2, 300)
+        self.pay(self.prev, 100)
+        self.pay(self.this, 300)
+        self.assertEqual(self.old(), {self.key: 200})
+
+        page = self.client.get("/students/?debt=1")
+        self.assertEqual((page.context["debtors_count"], len(page.context["page_obj"])), (1, 1))
+        self.assertContains(page, "Eski qarz: 200")
+        self.assertContains(self.client.get(f"/groups/{self.group.id}/"), "Eski qarz: 200")
+        dashboard = self.client.get("/").context
+        self.assertEqual((dashboard["debt"], dashboard["old_debt"], dashboard["debtors_count"]), (0, 200, 1))
+        self.assertEqual(self.excel_rows()[0][7:], (0, 200, 200))
+
+        self.pay(self.prev, 200)
+        self.assertEqual(self.old(), {})
+        self.assertEqual(self.client.get("/students/?debt=1").context["debtors_count"], 0)
+        self.assertEqual(self.excel_rows(), [])
+
+    def test_current_month_is_not_old_and_cancelled_payment_does_not_count(self):
+        self.enroll(self.prev)
+        self.pay(self.prev, 300, is_cancelled=True)
+        self.assertEqual(self.old(), {self.key: 300})
+        self.assertEqual(self.debts(self.this)[self.key], 300)
+        self.assertEqual(self.excel_rows()[0][7:], (300, 300, 600))
+
+    def test_former_student_stays_in_debtors(self):
+        self.enroll(self.prev, left_at=self.prev + timedelta(days=20))
+        self.assertEqual(self.client.get("/students/?debt=1").context["debtors_count"], 1)
+        self.assertEqual(self.client.get(f"/groups/{self.group.id}/").context["left_debtors"][0].debt, 300)
+        self.assertEqual(self.excel_rows()[0][7:], (0, 300, 300))
 
 
 class GroupTermTests(BaseCase):
