@@ -73,7 +73,24 @@ def format_sum(value):
     return f"{int(value):,}".replace(",", " ")
 
 
-class PaymentForm(BaseForm):
+class PaidAtMixin:
+    """`paid_at` maydoni: pul kelgan yoki chiqqan kun. Standart — bugun, kelajakdagi sana qabul qilinmaydi"""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["paid_at"].widget.attrs["class"] += " [color-scheme:dark]"
+        self.fields["paid_at"].widget.attrs["max"] = timezone.localdate().isoformat()
+
+    def clean_paid_at(self):
+        paid_at = self.cleaned_data["paid_at"]
+        if paid_at > timezone.localdate():
+            raise ValidationError("Sana kelajakda bo'lishi mumkin emas")
+        if paid_at.year < 2000:
+            raise ValidationError("Yil noto'g'ri")
+        return paid_at
+
+
+class PaymentForm(PaidAtMixin, BaseForm):
     # Yil tanlanadigan bo'ldi: dekabrda yanvar uchun oldindan to'lov kelasi yilga yoziladi
     year = forms.TypedChoiceField(label="Yil", coerce=int)
 
@@ -102,16 +119,6 @@ class PaymentForm(BaseForm):
             self.initial["year"] = current
 
         self.fields["amount"].widget.attrs["min"] = "1"
-        self.fields["paid_at"].widget.attrs["class"] += " [color-scheme:dark]"
-        self.fields["paid_at"].widget.attrs["max"] = timezone.localdate().isoformat()
-
-    def clean_paid_at(self):
-        paid_at = self.cleaned_data["paid_at"]
-        if paid_at > timezone.localdate():
-            raise ValidationError("To'langan sana kelajakda bo'lishi mumkin emas")
-        if paid_at.year < 2000:
-            raise ValidationError("Yil noto'g'ri")
-        return paid_at
 
     def clean(self):
         cleaned = super().clean()
@@ -163,12 +170,16 @@ class SubjectForm(BaseForm):
         fields = ["name"]
 
 
-class ExpenseForm(BaseForm):
+class ExpenseForm(PaidAtMixin, BaseForm):
     class Meta:
         model = Expense
-        fields = ["category", "amount", "description"]
-        labels = {"category": "Turi", "amount": "Summa (so'm)", "description": "Izoh"}
-        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+        fields = ["category", "amount", "paid_at", "description"]
+        labels = {"category": "Turi", "amount": "Summa (so'm)", "paid_at": "Xarajat sanasi", "description": "Izoh"}
+        help_texts = {"paid_at": "Pul chiqqan kun. Oy xarajati va sof foyda shu sana bo'yicha hisoblanadi"}
+        widgets = {
+            "paid_at": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "description": forms.Textarea(attrs={"rows": 3}),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -340,8 +351,9 @@ class SalaryRateForm(StyledFormMixin, forms.Form):
 
 class SalaryPaymentForm(ExpenseForm):
     class Meta(ExpenseForm.Meta):
-        fields = ["amount", "description"]
-        labels = {"amount": "Beriladigan summa", "description": "Izoh"}
+        fields = ["amount", "paid_at", "description"]
+        labels = {"amount": "Beriladigan summa", "paid_at": "Berilgan sana", "description": "Izoh"}
+        help_texts = {"paid_at": "Maosh qo'lga berilgan kun. Pul shu oyning xarajatiga yoziladi"}
 
 
 class OwnPasswordForm(StyledFormMixin, PasswordChangeForm):

@@ -18,7 +18,7 @@ from app_main.forms import (
 from app_main.utils import (
     paginate_queryset, get_membership_debts, get_student_debts, get_next_url,
     get_month_attendance, get_consecutive_absentees, get_membership_prices, get_group_price,
-    get_student_billing, get_old_debts, get_salary_rows, get_month_cash, month_start, month_end, month_datetime_range,
+    get_student_billing, get_old_debts, get_salary_rows, get_month_cash, month_start, month_end,
 )
 from app_main.permissions import admin_required, is_admin, is_superadmin, visible_groups, LOGIN_URL, TEACHER_HOME
 from app_main import excel
@@ -42,12 +42,11 @@ def dashboard(request):
     is_current = (year, month) == (today.year, today.month)
 
     # 0. Oy yakuni: shu oyda kassaga tushgan va chiqqan pul (qaysi oy uchun to'langanidan qat'i nazar)
-    start, end = month_datetime_range(year, month)
     cash = get_month_cash(year, month)
     category_labels = dict(Expense.Categories.choices)
     expense_categories = [
         {"name": category_labels.get(row["category"], row["category"]), "total": int(row["total"])}
-        for row in Expense.objects.filter(created__gte=start, created__lt=end)
+        for row in Expense.objects.filter(paid_at__gte=month_start(year, month), paid_at__lte=month_end(year, month))
         .order_by().values("category").annotate(total=Sum("amount")).order_by("-total")
     ]
     salary_rows = get_salary_rows(year, month)
@@ -776,17 +775,21 @@ def get_month_nav(year, month):
     }
 
 
+def expenses_url(day):
+    """Chiqimlar sahifasi shu kun turgan oyda ochiladi: eski sanali chiqim saqlangach ko'zdan yo'qolmasin"""
+    return f"/expenses/?year={day.year}&month={day.month}"
+
+
 @admin_required
 def expenses_page(request):
-    """Tanlangan oyda (standart — joriy oy) kiritilgan chiqimlar"""
+    """Tanlangan oyda (standart — joriy oy) chiqqan pul"""
     year, month, month_label = get_report_period(request)
     search = request.GET.get("search", "").strip()
-    start, end = month_datetime_range(year, month)
     category = request.GET.get("category", "")
     if category not in Expense.Categories.values:
         category = ""
 
-    expenses = Expense.objects.filter(created__gte=start, created__lt=end).select_related("user")
+    expenses = Expense.objects.filter(paid_at__gte=month_start(year, month), paid_at__lte=month_end(year, month)).select_related("user")
     if search:
         expenses = expenses.filter(
             Q(user__first_name__icontains=search) |
@@ -836,7 +839,7 @@ def add_expense(request):
             expense.save()
 
             messages.success(request, "Chiqim muvaffaqiyatli qo'shildi")
-            return redirect("/expenses/")
+            return redirect(expenses_url(expense.paid_at))
 
     context = {
         "form": form,
@@ -866,7 +869,7 @@ def edit_expense(request, expense_id):
         if form.is_valid():
             form.save()
             messages.success(request, "Chiqim ma'lumotlari muvaffaqiyatli tahrirlandi")
-            return redirect("/expenses/")
+            return redirect(expenses_url(expense.paid_at))
 
     context = {
         "title": "Chiqim ma'lumotlarini tahrirlash",

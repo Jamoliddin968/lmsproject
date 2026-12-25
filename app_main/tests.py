@@ -176,7 +176,7 @@ class ExpenseTests(BaseCase):
         self.assertNotIn("user", form.fields)
         self.assertIsNone(form["category"].value())
         self.assertNotIn("salary", dict(form.fields["category"].choices))
-        self.assertRedirects(self.client.post("/add-expense/", {"category": "rent", "amount": 500}), "/expenses/")
+        self.assertRedirects(self.client.post("/add-expense/", {"category": "rent", "amount": 500, "paid_at": self.today}), f"/expenses/?year={self.today.year}&month={self.today.month}")
         expense = Expense.objects.get()
         self.assertEqual((expense.category, expense.user), ("rent", None))
         for url in ("/expenses/", f"/expenses/{expense.id}/", f"/delete-expense/{expense.id}/"):
@@ -198,12 +198,12 @@ class ExpenseTests(BaseCase):
         SalaryRate.objects.create(teacher=self.admin, kind="fixed", value=1000, start=self.this)
         query = f"?year={self.this.year}&month={self.this.month}"
         self.assertContains(self.client.get(f"/salaries/{query}"), "Administrator")
-        self.client.post(f"/salaries/{self.admin.id}/pay/{query}", {"amount": 1000})
+        self.client.post(f"/salaries/{self.admin.id}/pay/{query}", {"amount": 1000, "paid_at": self.today})
         expense = Expense.objects.get()
         self.assertEqual((expense.category, expense.user), ("salary", self.admin))
         self.assertEqual(self.client.get("/expenses/").context["total"], 1000)
 
-        self.client.post(f"/edit-expense/{expense.id}/", {"category": "rent", "amount": 900})
+        self.client.post(f"/edit-expense/{expense.id}/", {"category": "rent", "amount": 900, "paid_at": self.today})
         expense.refresh_from_db()
         self.assertEqual((expense.category, expense.amount, expense.user), ("salary", 900, self.admin))
 
@@ -232,7 +232,7 @@ class SalaryTests(BaseCase):
         self.assertEqual(self.row(self.prev, self.teacher)["salary"], 1000)
         self.assertEqual(self.row(self.this, self.teacher)["salary"], 2000)
 
-        response = self.client.post(f"/salaries/{self.teacher.id}/pay/{query}", {"amount": 1500, "description": ""})
+        response = self.client.post(f"/salaries/{self.teacher.id}/pay/{query}", {"amount": 1500, "description": "", "paid_at": self.today})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.row(self.this, self.teacher)["rest"], 500)
         self.assertEqual(self.row(self.prev, self.teacher)["paid"], 0)
@@ -364,6 +364,35 @@ class PaidAtTests(BaseCase):
             self.assertIn("paid_at", self.client.post("/add-payment/", self.data(paid_at=value)).context["form"].errors)
 
 
+class ExpenseDateTests(BaseCase):
+    def test_forgotten_expense_goes_to_its_own_month(self):
+        data = {"category": "rent", "amount": 500, "paid_at": self.prev}
+        prev = f"year={self.prev.year}&month={self.prev.month}"
+        self.assertRedirects(self.client.post("/add-expense/", data), f"/expenses/?{prev}")
+        self.assertEqual(self.client.get("/").context["month_expense"], 0)
+        context = self.client.get(f"/?{prev}").context
+        self.assertEqual((context["month_expense"], context["profit"]), (500, -500))
+        self.assertEqual(self.client.get(f"/expenses/?{prev}").context["total"], 500)
+
+        # sanasi tahrirlansa, xarajat o'sha oyga o'tadi
+        self.client.post(f"/edit-expense/{Expense.objects.get().id}/", {**data, "paid_at": self.today})
+        self.assertEqual(self.client.get("/").context["month_expense"], 500)
+
+    def test_default_is_today_and_future_or_empty_is_rejected(self):
+        self.assertEqual(self.client.get("/add-expense/").context["form"]["paid_at"].value(), self.today)
+        for value in (self.today + timedelta(days=1), ""):
+            data = {"category": "rent", "amount": 500, "paid_at": value}
+            self.assertIn("paid_at", self.client.post("/add-expense/", data).context["form"].errors)
+
+    def test_salary_period_and_date_are_separate(self):
+        SalaryRate.objects.create(teacher=self.teacher, kind="fixed", value=1000, start=self.prev2)
+        url = f"/salaries/{self.teacher.id}/pay/?year={self.prev2.year}&month={self.prev2.month}"
+        self.client.post(url, {"amount": 1000, "paid_at": self.prev})
+        row = next(r for r in get_salary_rows(self.prev2.year, str(self.prev2.month)) if r["teacher"] == self.teacher)
+        self.assertEqual(row["rest"], 0)
+        self.assertEqual(self.client.get(f"/?year={self.prev.year}&month={self.prev.month}").context["month_expense"], 1000)
+
+
 class AbsenceContactTests(BaseCase):
     def lesson(self, days_ago, present=False):
         lesson = Lesson.objects.create(group=self.group, date=self.today - timedelta(days=days_ago))
@@ -412,10 +441,10 @@ class PageTests(BaseCase):
 
     def test_expenses_by_month(self):
         old = Expense.objects.create(user=self.teacher, amount=111)
-        Expense.objects.filter(pk=old.pk).update(created=timezone.now().replace(day=15) - timedelta(days=31))
+        Expense.objects.filter(pk=old.pk).update(paid_at=self.prev)
         Expense.objects.create(user=self.teacher, amount=222)
         self.assertEqual(self.client.get("/expenses/").context["total"], 222)
-        month = timezone.localtime(Expense.objects.get(pk=old.pk).created)
+        month = self.prev
         self.assertEqual(self.client.get(f"/expenses/?year={month.year}&month={month.month}").context["total"], 111)
         self.assertEqual(self.client.get("/expenses/?year=99999&month=77").status_code, 200)
 

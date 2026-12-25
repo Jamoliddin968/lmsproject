@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.paginator import Paginator
@@ -39,28 +39,20 @@ def month_end(year, month):
     return (month_start(year, month) + timedelta(days=32)).replace(day=1) - timedelta(days=1)
 
 
-def month_datetime_range(year, month):
-    """Oy boshi va keyingi oy boshi (mahalliy vaqtda): created__gte=start, created__lt=end uchun"""
-    start = datetime.combine(month_start(year, month), time.min)
-    end = datetime.combine(month_end(year, month) + timedelta(days=1), time.min)
-    return timezone.make_aware(start), timezone.make_aware(end)
-
-
 def get_month_cash(year, month):
     """
     Oyning pul natijasi: {"received", "expense", "profit"}. Analitika va Excel hisobot uchun yagona hisob.
 
     received — shu oyda kelgan hamma to'lov (paid_at bo'yicha, qaysi oy uchun to'langanidan qat'i nazar, bekor qilinganlarsiz),
-    expense  — shu oyda chiqqan pul (berilgan maoshlar bilan), profit — ularning farqi.
+    expense  — shu oyda chiqqan pul (paid_at bo'yicha, berilgan maoshlar bilan), profit — ularning farqi.
     """
     from app_main.models import Expense, Payment
 
-    start, end = month_datetime_range(year, month)
-    received = (
-        Payment.objects.filter(paid_at__gte=month_start(year, month), paid_at__lte=month_end(year, month))
+    received, expense = (
+        model.objects.filter(paid_at__gte=month_start(year, month), paid_at__lte=month_end(year, month))
         .aggregate(total=Sum("amount"))["total"] or Decimal(0)
+        for model in (Payment, Expense)
     )
-    expense = Expense.objects.filter(created__gte=start, created__lt=end).aggregate(total=Sum("amount"))["total"] or Decimal(0)
     return {"received": received, "expense": expense, "profit": received - expense}
 
 

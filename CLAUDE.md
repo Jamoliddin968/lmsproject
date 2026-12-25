@@ -48,11 +48,11 @@ Superadmin, admin and teacher. Every view needs either `@admin_required` or `@lo
 ### Payments and debts
 
 - Payments are never deleted, only marked `is_cancelled`. `Payment.objects` returns active payments only; use `Payment.all_objects` when cancelled ones matter (history, signals).
-- A payment's `year` / `month` is the period being paid for; `paid_at` is the day the money arrived and `created` when it was entered. `month` is a string, `"1"` to `"12"` (`MonthChoices`). Expenses have no period and are reported by `created`.
+- A payment's `year` / `month` is the period being paid for; `paid_at` is the day the money arrived and `created` when it was entered. `month` is a string, `"1"` to `"12"` (`MonthChoices`). Expenses have no period and are reported by their own `paid_at`, the day the money was spent (`PaidAtMixin` validates both forms).
 - Several partial payments per month are allowed. `PaymentForm.clean()` checks that the student belongs to the group and that the monthly total does not exceed `group.price`.
 - Debt is computed per (student, group) membership by `get_membership_debts()`; overpayment in one membership never offsets another. Reuse it rather than recalculating. Months never carry over into each other: unpaid earlier months come from `get_old_debts()` and are shown separately as "Eski qarz".
 
-- Net profit is cash-based: everything received in the month (`Payment.paid_at`, a user-entered date) minus everything spent in it (`Expense.created`). Always take it from `get_month_cash()` (dashboard and Excel report), not from the period-based totals.
+- Net profit is cash-based: everything received in the month (`Payment.paid_at`) minus everything spent in it (`Expense.paid_at`); both are user-entered dates. Always take it from `get_month_cash()` (dashboard and Excel report), not from the period-based totals.
 
 ### Monthly history
 

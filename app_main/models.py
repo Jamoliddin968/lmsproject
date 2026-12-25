@@ -213,9 +213,11 @@ class Expense(models.Model):
     _user       = models.CharField(max_length=100, null=True, blank=True)
     amount      = models.DecimalField(max_digits=12, decimal_places=2)
     description = models.TextField(null=True, blank=True)
+    # Pul chiqqan kun: oy xarajati va sof foyda shu bo'yicha hisoblanadi (created — tizimga kiritilgan vaqt)
+    paid_at     = models.DateField(default=timezone.localdate, db_index=True)
     created_by  = models.CharField(max_length=100, null=True, blank=True)
 
-    # Faqat maosh uchun: maosh qaysi oy uchun berilgani (created — qachon berilgani)
+    # Faqat maosh uchun: maosh qaysi oy uchun berilgani (paid_at — qachon berilgani)
     salary_year  = models.IntegerField(null=True, blank=True)
     salary_month = models.CharField(max_length=2, choices=MonthChoices.choices, null=True, blank=True)
 
@@ -231,7 +233,7 @@ class Expense(models.Model):
         return f"{name} — {self.get_user.strip()}" if self.get_user else name
 
     class Meta:
-        ordering = ["-created"]
+        ordering = ["-paid_at", "-created"]
         verbose_name = "Chiqim"
         verbose_name_plural = "Chiqimlar"
 

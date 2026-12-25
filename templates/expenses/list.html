@@ -55,7 +55,7 @@
                         {% if expense.description %}<span class="truncate {% if expense.get_user %}text-xs text-slate-400{% endif %}" title="{{ expense.description }}">{{ expense.description }}</span>{% elif not expense.get_user %}<span class="text-slate-500">-</span>{% endif %}
                     </span>
                     <span class="col-span-2">{{ expense.amount|floatformat:0|intcomma }}</span>
-                    <span class="col-span-1 text-sm text-slate-400">{{ expense.created|date:"d.m.Y" }}</span>
+                    <span class="col-span-1 text-sm text-slate-400" title="Tizimga kiritilgan: {{ expense.created|date:'d.m.Y H:i' }}">{{ expense.paid_at|date:"d.m.Y" }}</span>
                     <span class="col-span-2 text-center text-sm">{{ expense.created_by|default:"-" }}</span>
                     <span class="col-span-1 flex items-center justify-end">
                         <a href="/edit-expense/{{ expense.id }}/">
