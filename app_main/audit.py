@@ -18,7 +18,7 @@ AUDITED_MODELS = (Payment, Expense, Group, Student, Subject, User, Enrollment, S
 IGNORED_FIELDS = {"id", "created", "updated", "last_login", "_student", "_group", "_user", "cancelled_at", "cancelled_by", "created_by"}
 FIELD_LABELS = {
     "student": "Talaba", "group": "Guruh", "year": "Yil", "month": "Oy", "amount": "Summa", "is_cancelled": "Bekor qilingan",
-    "user": "Xodim", "description": "Ta'rif", "salary_year": "Maosh yili", "salary_month": "Maosh oyi",
+    "user": "Xodim", "category": "Turi", "description": "Ta'rif", "salary_year": "Maosh yili", "salary_month": "Maosh oyi",
     "name": "Nomi", "subject": "Fan", "teacher": "Ustoz", "price": "Narx",
     "first_name": "Ism", "last_name": "Familiya", "middle_name": "Otasining ismi", "email": "Email", "phone_number": "Telefon",
     "address": "Manzil", "profile_image": "Rasm", "role": "Rol", "is_active": "Faol", "is_staff": "Admin panelga kirish",

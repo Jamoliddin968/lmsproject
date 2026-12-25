@@ -145,7 +145,22 @@ class SubjectForm(BaseForm):
 class ExpenseForm(BaseForm):
     class Meta:
         model = Expense
-        fields = ["user", "amount", "description"]
+        fields = ["category", "amount", "description"]
+        labels = {"category": "Turi", "amount": "Summa (so'm)", "description": "Izoh"}
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "category" not in self.fields:
+            return
+        if not self.instance._state.adding and self.instance.category == Expense.Categories.SALARY:
+            del self.fields["category"]     # maosh boshqa turga aylanmasin: Maoshlar hisobi buziladi
+        else:
+            self.fields["category"].choices = [c for c in Expense.Categories.choices if c[0] != Expense.Categories.SALARY]
+            if self.instance._state.adding:
+                self.initial.pop("category", None)
+                self.fields["category"].initial = None
+                self.fields["category"].choices = [("", "Tanlang"), *self.fields["category"].choices]
 
     def clean_amount(self):
         amount = self.cleaned_data["amount"]

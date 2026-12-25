@@ -24,10 +24,11 @@
 
         <div class="grid grid-cols-4 gap-4 bg-slate-900 border border-slate-800 rounded-xl p-5">
             <div class="flex items-center gap-3">
-                <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">person</span>
+                <span class="material-icons !text-xl p-2 rounded-lg bg-indigo-500/10 text-indigo-400">category</span>
                 <div class="flex flex-col">
-                    <span class="text-xs uppercase tracking-wider text-slate-400">Xodim F.I.Sh</span>
-                    <span class="text-white font-medium">{{ expense.get_user }}</span>
+                    <span class="text-xs uppercase tracking-wider text-slate-400">Turi</span>
+                    <span class="text-white font-medium">{{ expense.get_category_display }}{% if expense.salary_month %}: {{ expense.get_salary_month_display }} {{ expense.salary_year }}{% endif %}</span>
+                    {% if expense.get_user %}<span class="text-sm text-slate-400">{{ expense.get_user }}</span>{% endif %}
                 </div>
             </div>
             <div class="flex items-center gap-3">
@@ -59,7 +60,7 @@
                 <span class="text-xs uppercase tracking-wider text-slate-400">Ta'rif</span>
             </div>
             <p class="text-slate-200 leading-relaxed">
-                {{ expense.description|linebreaksbr }}
+                {{ expense.description|default:"-"|linebreaksbr }}
             </p>
             <div class="flex items-center gap-2 pt-4 border-t border-slate-800 text-sm text-slate-400">
                 <span class="material-icons !text-xl">update</span>

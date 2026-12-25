@@ -196,6 +196,7 @@ def get_salary_rows(year, month):
 
     revenue — ustozning shu oydagi guruhlariga shu oy uchun to'langan summa (bekor qilinganlarsiz),
     paid    — shu oy maoshi sifatida berilgan chiqimlar. rest manfiy bo'lsa, ortiqcha (avans) berilgan.
+    Ustoz va administratorlar, shuningdek maosh sharti yoki shu oyda tushumi/maoshi bor boshqa xodimlar chiqadi.
     """
     from app_main.models import Expense, Payment, SalaryRate
     from app_users.enums import UserRoles
@@ -222,7 +223,7 @@ def get_salary_rows(year, month):
     )
 
     teachers = User.objects.filter(
-        Q(role=UserRoles.TEACHER) | Q(id__in=[*revenue, *rates, *paid])
+        Q(role__in=[UserRoles.TEACHER, UserRoles.ADMIN]) | Q(id__in=[*revenue, *rates, *paid])
     ).order_by("last_name", "first_name")
 
     rows = []

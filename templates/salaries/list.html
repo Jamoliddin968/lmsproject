@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load humanize %}
 
-{% block title %} Ustozlar maoshi {% endblock title %}
+{% block title %} Xodimlar maoshi {% endblock title %}
 
 {% block content %}
     <div class="flex flex-col gap-6 p-6 w-full">
@@ -31,11 +31,11 @@
         </div>
         <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="grid grid-cols-[1.5fr_1.4fr_1fr_1fr_1fr_1.1fr_100px] items-center gap-x-3 py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400 font-semibold">
-                <span>Ustoz</span><span>Shart</span><span class="text-end">Guruhlar tushumi</span><span class="text-end">Maosh</span><span class="text-end">Berilgan</span><span class="text-end">Qoldiq</span><span class="text-end">Amallar</span>
+                <span>Xodim</span><span>Shart</span><span class="text-end">Guruhlar tushumi</span><span class="text-end">Maosh</span><span class="text-end">Berilgan</span><span class="text-end">Qoldiq</span><span class="text-end">Amallar</span>
             </div>
             {% for row in rows %}
                 <div class="grid grid-cols-[1.5fr_1.4fr_1fr_1fr_1fr_1.1fr_100px] items-center gap-x-3 py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
-                    <a href="/employees/{{ row.teacher.id }}/" class="truncate hover:text-indigo-400 transition">{{ row.teacher.full_name }}</a>
+                    <a href="/employees/{{ row.teacher.id }}/" class="flex flex-col min-w-0 hover:text-indigo-400 transition"><span class="truncate">{{ row.teacher.full_name }}</span><span class="text-xs text-slate-400">{{ row.teacher.get_role_display }}</span></a>
                     <span class="text-sm">{% if not row.rate %}<span class="text-slate-500">Belgilanmagan</span>{% elif row.rate.kind == 'percent' %}{{ row.rate.value|floatformat }}% tushumdan{% else %}{{ row.rate.value|floatformat:0|intcomma }} so'm oyiga{% endif %}</span>
                     <span class="text-end">{{ row.revenue|floatformat:0|intcomma }}</span>
                     <span class="text-end">{{ row.salary|floatformat:0|intcomma }}</span>
@@ -47,9 +47,9 @@
                     </span>
                 </div>
             {% empty %}
-                <div class="py-8 border-t border-slate-800 text-center text-slate-500 text-sm">Ustozlar yo'q</div>
+                <div class="py-8 border-t border-slate-800 text-center text-slate-500 text-sm">Xodimlar yo'q</div>
             {% endfor %}
         </div>
-        <p class="text-sm text-slate-500">Tushum — ustoz guruhlariga aynan shu oy uchun qilingan to'lovlar. Berilgan maosh chiqimlar bo'limida ham ko'rinadi.</p>
+        <p class="text-sm text-slate-500">Tushum — ustoz guruhlariga aynan shu oy uchun qilingan to'lovlar. Berilgan maosh Xarajatlar bo'limida ham ko'rinadi.</p>
     </div>
 {% endblock content %}

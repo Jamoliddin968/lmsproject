@@ -171,17 +171,27 @@ class Attendance(models.Model):
 
 
 class Expense(models.Model):
+    class Categories(models.TextChoices):
+        RENT = "rent", "Ijara"
+        UTILITIES = "utilities", "Kommunal va internet"
+        ADVERTISING = "advertising", "Reklama"
+        EQUIPMENT = "equipment", "Jihoz va o'quv qurollari"
+        OTHER = "other", "Boshqa"
+        SALARY = "salary", "Maosh"      # faqat Maoshlar sahifasidan yoziladi, formada tanlanmaydi
+
     id          = models.UUIDField(primary_key=True, unique=True, default=uuid4, editable=False)
     created     = models.DateTimeField(auto_now_add=True)
     updated     = models.DateTimeField(auto_now=True)
 
-    user        = models.ForeignKey(to=User, on_delete=models.SET_NULL, null=True)
+    category    = models.CharField(max_length=20, choices=Categories.choices, default=Categories.OTHER)
+    # Kimga berilgani: maoshda to'ldiriladi (eski chiqimlarda ham bo'lishi mumkin)
+    user        = models.ForeignKey(to=User, on_delete=models.SET_NULL, null=True, blank=True)
     _user       = models.CharField(max_length=100, null=True, blank=True)
     amount      = models.DecimalField(max_digits=12, decimal_places=2)
     description = models.TextField(null=True, blank=True)
     created_by  = models.CharField(max_length=100, null=True, blank=True)
 
-    # Faqat ustoz maoshi uchun: maosh qaysi oy uchun berilgani (created — qachon berilgani)
+    # Faqat maosh uchun: maosh qaysi oy uchun berilgani (created — qachon berilgani)
     salary_year  = models.IntegerField(null=True, blank=True)
     salary_month = models.CharField(max_length=2, choices=MonthChoices.choices, null=True, blank=True)
 
@@ -193,7 +203,8 @@ class Expense(models.Model):
             return self._user
 
     def __str__(self):
-        return f"{self.amount} - {self.user.full_name if self.user else self._user}"
+        name = f"{self.get_category_display()} — {self.amount}"
+        return f"{name} — {self.get_user.strip()}" if self.get_user else name
 
     class Meta:
         ordering = ["-created"]
@@ -254,7 +265,7 @@ class GroupTerm(models.Model):
 
 
 class SalaryRate(models.Model):
-    """Ustoz maoshining turi va miqdori, qaysi oydan amal qilishi bilan"""
+    """Xodim maoshining turi va miqdori, qaysi oydan amal qilishi bilan"""
 
     class Kinds(models.TextChoices):
         PERCENT = "percent", "Guruh tushumidan foiz"

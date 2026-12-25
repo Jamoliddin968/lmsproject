@@ -170,6 +170,44 @@ class GroupTermTests(BaseCase):
         self.assertEqual(self.client.post("/add-payment/", data).status_code, 302)
 
 
+class ExpenseTests(BaseCase):
+    def test_add_with_category_and_without_employee(self):
+        form = self.client.get("/add-expense/").context["form"]
+        self.assertNotIn("user", form.fields)
+        self.assertIsNone(form["category"].value())
+        self.assertNotIn("salary", dict(form.fields["category"].choices))
+        self.assertRedirects(self.client.post("/add-expense/", {"category": "rent", "amount": 500}), "/expenses/")
+        expense = Expense.objects.get()
+        self.assertEqual((expense.category, expense.user), ("rent", None))
+        for url in ("/expenses/", f"/expenses/{expense.id}/", f"/delete-expense/{expense.id}/"):
+            page = self.client.get(url)
+            self.assertContains(page, "Ijara")
+            self.assertNotContains(page, "None")
+
+    def test_salary_or_missing_category_is_rejected(self):
+        for data in ({"category": "salary", "amount": 500}, {"amount": 500}):
+            self.assertIn("category", self.client.post("/add-expense/", data).context["form"].errors)
+
+    def test_filter_by_category(self):
+        Expense.objects.create(category="rent", amount=500)
+        Expense.objects.create(category="advertising", amount=70)
+        self.assertEqual(self.client.get("/expenses/?category=rent").context["total"], 500)
+        self.assertEqual(self.client.get("/expenses/?category=xato").context["total"], 570)
+
+    def test_admin_salary_is_shown_and_stays_salary_after_edit(self):
+        SalaryRate.objects.create(teacher=self.admin, kind="fixed", value=1000, start=self.this)
+        query = f"?year={self.this.year}&month={self.this.month}"
+        self.assertContains(self.client.get(f"/salaries/{query}"), "Administrator")
+        self.client.post(f"/salaries/{self.admin.id}/pay/{query}", {"amount": 1000})
+        expense = Expense.objects.get()
+        self.assertEqual((expense.category, expense.user), ("salary", self.admin))
+        self.assertEqual(self.client.get("/expenses/").context["total"], 1000)
+
+        self.client.post(f"/edit-expense/{expense.id}/", {"category": "rent", "amount": 900})
+        expense.refresh_from_db()
+        self.assertEqual((expense.category, expense.amount, expense.user), ("salary", 900, self.admin))
+
+
 class SalaryTests(BaseCase):
     def row(self, month, teacher):
         return next(r for r in get_salary_rows(month.year, str(month.month)) if r["teacher"] == teacher)

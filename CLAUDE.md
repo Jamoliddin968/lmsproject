@@ -60,7 +60,7 @@ Anything calculated for a given month must use history, not current values:
 
 - `Enrollment` holds the periods a student studied in a group; `Student.groups` is only the current membership. An `m2m_changed` signal keeps them in step, so change membership through the M2M. A month with at least one enrolled day is charged in full. Rows with `is_estimated=True` were backfilled by migration 0012 with approximate join dates.
 - `GroupTerm` holds a group's price and teacher from a given month, written by a `post_save` signal on `Group`. `Group.price` / `Group.teacher` are the latest values and may only take effect next month: use `get_group_price()`, `get_group_terms()` or `get_membership_prices()`.
-- `SalaryRate` holds a teacher's percent or fixed salary from a given month. `get_salary_rows()` takes the percent of active payments for that month in the groups the teacher had then. Paying a salary creates an `Expense` with `salary_year` / `salary_month`; no other salary record exists.
+- `SalaryRate` holds a teacher's percent or fixed salary from a given month. `get_salary_rows()` takes the percent of active payments for that month in the groups the teacher had then. Paying a salary creates an `Expense` with `category="salary"`, `user` and `salary_year` / `salary_month`; no other salary record exists. Salaries are entered only on `/salaries/`: `ExpenseForm` offers neither that category nor an employee.
 
 ### Change log
 

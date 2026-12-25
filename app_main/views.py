@@ -732,6 +732,9 @@ def expenses_page(request):
     year, month, month_label = get_report_period(request)
     search = request.GET.get("search", "").strip()
     start, end = month_datetime_range(year, month)
+    category = request.GET.get("category", "")
+    if category not in Expense.Categories.values:
+        category = ""
 
     expenses = Expense.objects.filter(created__gte=start, created__lt=end).select_related("user")
     if search:
@@ -742,6 +745,8 @@ def expenses_page(request):
             Q(_user__icontains=search) |
             Q(description__icontains=search)
         )
+    if category:
+        expenses = expenses.filter(category=category)
 
     page_obj, paginator = paginate_queryset(
         queryset=expenses,
@@ -757,6 +762,8 @@ def expenses_page(request):
             on_ends=1
         ),
         "search": search,
+        "categories": Expense.Categories.choices,
+        "selected_category": category,
         "year": year,
         "month": month,
         "month_label": month_label,
@@ -828,7 +835,7 @@ def delete_expense(request, expense_id):
         return redirect("/expenses/")
 
     context = {
-        "object": f"{expense.get_user} ga tegishli {expense.amount} UZS qiymatidagi chiqim",
+        "object": str(expense),
         "title": "Chiqimni o'chirish",
         "cancel_url": "/expenses/",
     }
@@ -1337,7 +1344,7 @@ def edit_enrollment(request, enrollment_id):
 
 
 # ---------------------------------------------------------------------------
-# Ustozlar maoshi
+# Xodimlar maoshi
 # ---------------------------------------------------------------------------
 
 @admin_required
@@ -1365,6 +1372,8 @@ def set_salary_rate(request, teacher_id):
     rate = SalaryRate.objects.filter(teacher=teacher, start__lte=month_start(year, month)).order_by("-start").first()
 
     initial = {"year": year, "month": month}
+    if teacher.role != UserRoles.TEACHER:
+        initial["kind"] = SalaryRate.Kinds.FIXED
     if rate:
         initial.update(kind=rate.kind, value=rate.value)
     form = SalaryRateForm(initial=initial)
@@ -1405,6 +1414,7 @@ def pay_salary(request, teacher_id):
 
         if form.is_valid():
             expense = form.save(commit=False)
+            expense.category = Expense.Categories.SALARY
             expense.user = teacher
             expense.salary_year = year
             expense.salary_month = month
