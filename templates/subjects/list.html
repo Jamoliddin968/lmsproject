@@ -16,7 +16,7 @@
         </div>
         {% if messages %}
             {% for message in messages %}
-                <p class="text-sm font-semibold text-green-400">{{ message }}</p>
+                <p class="text-sm font-semibold {% if message.tags == 'error' %}text-red-400{% else %}text-green-400{% endif %}">{{ message }}</p>
             {% endfor %}
         {% endif %}
         <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">

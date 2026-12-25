@@ -20,7 +20,7 @@ class UserManager(BaseUserManager):
         if not phone_number:
             raise ValidationError("Telefon raqam - majburiy !")
         
-        email = kwargs.get("email", "")
+        email = kwargs.pop("email", None)
         email = self.normalize_email(email=email)
 
         user = self.model(

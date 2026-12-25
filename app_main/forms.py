@@ -109,6 +109,12 @@ class ExpenseForm(BaseForm):
         model = Expense
         fields = ["user", "amount", "description"]
 
+    def clean_amount(self):
+        amount = self.cleaned_data["amount"]
+        if amount <= 0:
+            raise ValidationError("Chiqim qiymati 0 dan katta bo'lishi kerak")
+        return amount
+
 
 class StudentForm(BaseForm):
     class Meta:

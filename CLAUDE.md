@@ -19,7 +19,7 @@ The virtualenv is `.venv` (Python 3.12, Windows). Run from the project root:
 
 There are no tests and no linter configured. If tests are added, run a single one with `manage.py test app_main.tests.ClassName.test_name`.
 
-The project is not a git repository, so edits cannot be reverted. `db.sqlite3` is the working database; before data-changing migrations it has been copied to `db.sqlite3.backup-<date>`.
+`db.sqlite3` is the working database and is not tracked by git (nor are its backups or `media/`), so changes to it cannot be reverted; before data-changing migrations it has been copied to `db.sqlite3.backup-<date>`.
 
 **Do not run or import the root scripts.** `sms.py` sends a real SMS through Eskiz as soon as it is loaded, and `main.py` / `main2.py` submit registrations to an external website. None of them is part of the Django app, and their `requests` dependency is not in `requirements.txt`.
 

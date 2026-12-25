@@ -169,7 +169,13 @@ def delete_subject(request, subject_id):
     subject = get_object_or_404(Subject, id=subject_id)
 
     if request.method == "POST":
-        subject.delete()
+        try:
+            subject.delete()
+        except ProtectedError:
+            # Group.subject = PROTECT: guruhi bor fanni o'chirib bo'lmaydi
+            groups = ", ".join(subject.group_set.values_list("name", flat=True))
+            messages.error(request, f"Fanni o'chirib bo'lmaydi: unga quyidagi guruhlar biriktirilgan — {groups}. Avval guruhlarning fanini almashtiring.")
+            return redirect("/subjects/")
         messages.success(request, "Fan muvaffaqiyatli o'chirildi")
         return redirect("/subjects/")
 
@@ -710,18 +716,10 @@ def expenses_page(request):
 
 @admin_required
 def add_expense(request):
+    form = ExpenseForm()
 
     if request.method == "POST":
         form = ExpenseForm(request.POST)
-
-        if float(request.POST.get("amount")) <= 0:
-            messages.error(request, "Chiqim qiymati 0 dan katta bo'lishi kerak")
-            context = {
-                "form": form,
-                "title": "Chiqim qo'shish",
-            }
-            return render(request, "edit.html", context=context)
-
 
         if form.is_valid():
             expense = form.save(commit=False)
@@ -729,9 +727,8 @@ def add_expense(request):
             expense.save()
 
             messages.success(request, "Chiqim muvaffaqiyatli qo'shildi")
-            return redirect("/expenses")
+            return redirect("/expenses/")
 
-    form = ExpenseForm()
     context = {
         "form": form,
         "title": "Chiqim qo'shish",
@@ -756,14 +753,6 @@ def edit_expense(request, expense_id):
 
     if request.method == "POST":
         form = ExpenseForm(request.POST, instance=expense)
-
-        if float(request.POST.get("amount")) <= 0:
-            messages.error(request, "Chiqim qiymati 0 dan katta bo'lishi kerak")
-            context = {
-                "form": form,
-                "title": "Chiqim qo'shish",
-            }
-            return render(request, "edit.html", context=context)
 
         if form.is_valid():
             form.save()
