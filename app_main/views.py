@@ -1294,6 +1294,7 @@ def edit_enrollment(request, enrollment_id):
 
     context = {
         "title": f"{enrollment.student.full_name.strip()} — {enrollment.group.name}: o'qigan davri",
+        "back_url": f"/students/{enrollment.student_id}/",
         "form": form,
     }
     return render(request, "edit.html", context=context)
@@ -1342,6 +1343,7 @@ def set_salary_rate(request, teacher_id):
 
     context = {
         "title": f"{teacher.full_name.strip()}: maosh sharti",
+        "back_url": f"/salaries/?year={year}&month={month}",
         "form": form,
     }
     return render(request, "edit.html", context=context)
@@ -1377,6 +1379,7 @@ def pay_salary(request, teacher_id):
 
     context = {
         "title": f"{teacher.full_name.strip()}: {month_label} {year} maoshi",
+        "back_url": f"/salaries/?year={year}&month={month}",
         "form": form,
     }
     return render(request, "create.html", context=context)

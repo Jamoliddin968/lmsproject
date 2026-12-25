@@ -156,6 +156,16 @@ class SalaryTests(BaseCase):
         self.assertEqual(self.row(self.prev, self.teacher)["paid"], 0)
         self.assertEqual(Expense.objects.get().user, self.teacher)
 
+    def test_back_link_returns_to_same_month(self):
+        SalaryRate.objects.create(teacher=self.teacher, kind="fixed", value=1000, start=self.prev)
+        query = f"?year={self.prev.year}&month={self.prev.month}"
+        for page in ("rate", "pay"):
+            url = f"/salaries/{self.teacher.id}/{page}/{query}"
+            back = f'href="/salaries/?year={self.prev.year}&amp;month={self.prev.month}"'
+            self.assertContains(self.client.get(url), back)
+            self.assertContains(self.client.post(url, {}), back)     # forma xato bilan qaytganda ham
+        self.assertContains(self.client.get("/add-student/", HTTP_REFERER="http://testserver/students/"), 'href="http://testserver/students/"')
+
     def test_percent_over_100_rejected(self):
         response = self.client.post(f"/salaries/{self.teacher.id}/rate/", {"kind": "percent", "value": 101, "year": self.this.year, "month": 1})
         self.assertIn("value", response.context["form"].errors)
