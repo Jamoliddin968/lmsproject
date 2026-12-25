@@ -19,33 +19,51 @@
                 <p class="text-sm font-semibold {% if message.tags == 'error' %}text-red-400{% else %}text-green-400{% endif %}">{{ message }}</p>
             {% endfor %}
         {% endif %}
-        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-            <div class="grid grid-cols-12 items-center py-3 px-5 bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400">
-                <span class="col-span-2 font-semibold">#</span>
-                <span class="col-span-4 font-semibold text-start">Fan nomi</span>
-                <span class="col-span-2 font-semibold text-center">Yaratilgan sanasi</span>
-                <span class="col-span-2 font-semibold text-end">O'zgartirish / O'chirish</span>
-            </div>
 
+        <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
             {% for subject in page_obj %}
-                <div class="grid grid-cols-12 items-center py-3 px-5 border-t border-slate-800 text-slate-200 hover:bg-slate-800/40 transition">
-                    <span class="col-span-2 text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</span>
-                    <span class="col-span-4">{{ subject.name }}</span>
-                    <span class="col-span-2 flex items-center gap-1 justify-center">{{ subject.created|date:"d.m.Y H:i" }}</span>
-                    <span class="col-span-2 flex items-center gap-1 justify-center">{{ subject.updated|date:"d.m.Y H:i" }}</span>
-                    <span class="col-span-2 flex items-center gap-1 justify-end">
-                        <a href="/edit-subject/{{ subject.id }}/">
-                            <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 cursor-pointer transition">edit</span>
-                        </a>
-                        <a href="/delete-subject/{{ subject.id }}/">
-                            <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-red-400 hover:bg-slate-800 cursor-pointer transition">delete</span>
-                        </a>
-                    </span>
+                <div class="flex flex-col gap-4 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-5 transition">
+                    <div class="flex items-start gap-3">
+                        <span class="material-icons !text-xl p-2.5 rounded-lg bg-indigo-500/10 text-indigo-400">menu_book</span>
+                        <div class="flex flex-col min-w-0 flex-1">
+                            <h3 class="text-white font-semibold truncate" title="{{ subject.name }}">{{ subject.name }}</h3>
+                            <p class="text-sm text-slate-400">
+                                {% if subject.group_set.all %}{{ subject.group_set.all|length }} ta guruh · {{ subject.students_count }} ta talaba{% else %}Hali guruh ochilmagan{% endif %}
+                            </p>
+                        </div>
+                        <div class="flex items-center shrink-0 -mr-1.5">
+                            <a href="/edit-subject/{{ subject.id }}/" title="Tahrirlash" aria-label="{{ subject.name }}: tahrirlash">
+                                <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-slate-800 transition">edit</span>
+                            </a>
+                            <a href="/delete-subject/{{ subject.id }}/" title="O'chirish" aria-label="{{ subject.name }}: o'chirish">
+                                <span class="material-icons !text-xl p-1.5 rounded-md text-slate-400 hover:text-red-400 hover:bg-slate-800 transition">delete</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    {% if subject.group_set.all %}
+                        <div class="flex flex-col pt-2 border-t border-slate-800">
+                            {% for group in subject.group_set.all %}
+                                <a href="/groups/{{ group.id }}/" class="flex items-center justify-between gap-3 -mx-2 py-1.5 px-2 rounded-md text-sm hover:bg-slate-800 transition">
+                                    <span class="text-slate-200 truncate">{{ group.name }}</span>
+                                    <span class="text-slate-400 truncate">{% if group.teacher %}{{ group.teacher.last_name }} {{ group.teacher.first_name }}{% else %}Ustoz yo'q{% endif %}</span>
+                                </a>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+            {% empty %}
+                <div class="col-span-full flex flex-col items-center gap-2 py-12 bg-slate-900 border border-slate-800 rounded-xl text-slate-500">
+                    <span class="material-icons !text-4xl">menu_book</span>
+                    <p class="text-sm">{% if search %}"{{ search }}" bo'yicha fan topilmadi{% else %}Hali fan qo'shilmagan{% endif %}</p>
                 </div>
             {% endfor %}
-
-            {% include 'components/_pagination.html' with page_obj=page_obj page_range=page_range %}
-
         </div>
+
+        {% if page_obj.has_other_pages %}
+            <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+                {% include 'components/_pagination.html' with page_obj=page_obj page_range=page_range %}
+            </div>
+        {% endif %}
     </div>
 {% endblock content %}

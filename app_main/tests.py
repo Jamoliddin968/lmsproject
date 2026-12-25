@@ -252,6 +252,13 @@ class ChangeLogTests(BaseCase):
 
 
 class PageTests(BaseCase):
+    def test_subjects_count_each_student_once(self):
+        second = Group.objects.create(name="G2", subject=self.subject, teacher=self.teacher2)
+        self.student.groups.add(self.group, second)
+        page = self.client.get("/subjects/")
+        self.assertContains(page, "2 ta guruh · 1 ta talaba")
+        self.assertContains(self.client.get("/subjects/?search=yoq"), "fan topilmadi")
+
     def test_expenses_by_month(self):
         old = Expense.objects.create(user=self.teacher, amount=111)
         Expense.objects.filter(pk=old.pk).update(created=timezone.now().replace(day=15) - timedelta(days=31))
